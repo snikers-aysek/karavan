@@ -395,6 +395,17 @@ kbd,.mono{font-family:var(--f-mono);font-size:13px;background:var(--chip);border
       <p>Это не потеря фигуры, а потерянные ходы: за те же ходы можно было развить коней. Ферзь на открытой доске быстро получает удары от коней и верблюдов, и каждый такой удар даёт сопернику ход бесплатно.</p>
       <p>На 12×12 наказание мягче, чем на 8×8: доска большая, ферзю есть куда отступить. Исключение в обратную сторону: если у соперника не прикрыта пешка b11 или b2, рейд ферзём может выиграть её. Это оценка движка на 9 полуходов, а не доказанная теория.</p>
     </div>
+
+    <div>
+      <h2>Эндшпиль</h2>
+      <p><b>Король становится фигурой.</b> Когда ферзей и большинства фигур нет, король идёт в центр и помогает пешкам. На 12×12 дороги длиннее, поэтому опоздать королём легче, чем на 8×8.</p>
+      <p><b>Правило квадрата.</b> Мысленно постройте квадрат от проходной пешки до поля превращения. Если король соперника может шагнуть в этот квадрат, он догонит пешку. Если нет, пешка проходит в ферзи без помощи. На 12×12 квадрат больше, и есть поправка: пешка с начальной линии может пойти сразу на два поля, поэтому для неё квадрат на одну линию короче.</p>
+      <p><b>Оппозиция.</b> Короли стоят на одной линии через одно поле, и ходить должен соперник: тогда ему приходится уступить дорогу. Бывает прямая, диагональная и дальняя оппозиция (через три, пять полей). В пешечных окончаниях она часто решает исход.</p>
+      <p><b>Ключевые поля.</b> Это поля, на которые если встанет король сильнейшей стороны, пешка проходит при любой очереди хода. Я построил полную таблицу окончания «король и пешка против короля» для доски 12×12 и проверил правило по ней. Поля на две линии впереди пешки (на её вертикали и соседних) ключевые всегда. Поля на одну линию впереди становятся ключевыми, когда пешка дошла до 9-й линии (у чёрных до 4-й). Крайняя пешка (a или l) особая: если король защиты успел в угол перед ней, это ничья.</p>
+      <p><b>Ладья позади проходной.</b> Ладья стоит сзади своей проходной пешки (или сзади чужой, чтобы её остановить). Тогда с каждым шагом пешки ладья становится только активнее.</p>
+      <p><b>Мат ладьёй на 12×12.</b> Ладья отрезает короля по линии, свой король подходит вплотную, и ладья сдвигает границу на одну линию. На большой доске это занимает до 30 ходов, поэтому лишних ходов делать нельзя: правило 50 ходов здесь ближе, чем кажется.</p>
+      <p><b>Ладья против коня, слона или верблюда.</b> В классических шахматах ладья против одной лёгкой фигуры без пешек обычно ничья. Выиграть можно, если оторвать фигуру от её короля и поймать её вилкой или связкой, или прижать короля к краю. Против слона защищающемуся королю опасен угол цвета слона: там слон не может закрыться от шахов. Как точно это работает на 12×12, особенно с верблюдом, полностью не просчитано. Бот играет за сильнейшую сторону по этим правилам и пытается выиграть, но гарантии нет.</p>
+    </div>
   </section>
 
   <section class="panel rules" id="ana" role="tabpanel" aria-labelledby="tab-ana" hidden>
@@ -1131,6 +1142,7 @@ class Searcher {
     this.killers = new Int32Array(MAXPLY * 2 + 4);
     this.scores = [];
     for (let i = 0; i < MAXPLY + 8; i++) this.scores.push(new Float64Array(1024));
+    this.pcnt = new Int8Array(16); this.npmS = new Int32Array(2); this.minSq = new Int16Array(2); this.pps = new Int16Array(64);
     this.evMask = (1 << 18) - 1;
     this.eK1 = new Int32Array(1 << 18); this.eK2 = new Int32Array(1 << 18); this.eV = new Int32Array(1 << 18);
     this.counter = new Int32Array(15 * 144);
@@ -1252,6 +1264,10 @@ class Searcher {
       else if (p === KING) wk = s; else if (p === -KING) bk = s;
     }
     let score = 0, npm = 0, wb = 0, bb = 0;
+    const pc = this.pcnt; pc.fill(0);           // piece counts: [side 0..7 | side 8..15] by type
+    const npmS = this.npmS; npmS[0] = npmS[1] = 0;
+    const minSq = this.minSq; minSq[0] = minSq[1] = -1;
+    let nPP = 0; const pps = this.pps;            // passed pawns (square * side)
     const wkr = wk >= 0 ? (wk / n) | 0 : 0, wkc = wk >= 0 ? wk - wkr * n : 0;
     const bkr = bk >= 0 ? (bk / n) | 0 : 0, bkc = bk >= 0 ? bk - bkr * n : 0;
     let tropW = 0, tropB = 0;   // pressure of white pieces on the black king / vice versa
@@ -1266,6 +1282,8 @@ class Searcher {
       const ekr = side === 1 ? bkr : wkr, ekc = side === 1 ? bkc : wkc;
       const kd = Math.max(Math.abs(r - ekr), Math.abs(c - ekc));
       let v = val[t];
+      pc[(side === 1 ? 0 : 8) + t]++;
+      if (t !== PAWN) { npmS[side === 1 ? 0 : 1] += val[t]; if (t === KNIGHT || t === BISHOP || t === CAMEL) minSq[side === 1 ? 0 : 1] = s; }
       switch (t) {
         case PAWN: {
           const adv = side === 1 ? n - 2 - r : r - 1;
@@ -1278,7 +1296,7 @@ class Searcher {
           let passed;
           if (side === 1) passed = bMin[c] > r && (c === 0 || bMin[c - 1] > r) && (c === n - 1 || bMin[c + 1] > r);
           else passed = wMax[c] < r && (c === 0 || wMax[c - 1] < r) && (c === n - 1 || wMax[c + 1] < r);
-          if (passed) v += adv * adv * 2 + 8;
+          if (passed) { v += adv * adv * 2 + 8; pps[nPP++] = side * (s + 1); }
           break;
         }
         case KNIGHT: {
@@ -1345,7 +1363,116 @@ class Searcher {
     };
     if (wk >= 0) score += kingTerm(wk, 1, wkr, wkc, tropB);
     if (bk >= 0) score -= kingTerm(bk, -1, bkr, bkc, tropW);
+    if (wk >= 0 && bk >= 0 && phase < 0.5) score = this.endgame(score, phase, wk, bk, nPP);
     return Math.round(score);
+  }
+
+  // ---- endgame knowledge (only when few pieces are left) ----
+  endgame(score, phase, wk, bk, nPP) {
+    const pos = this.pos, b = pos.b, n = pos.n, pc = this.pcnt, npmS = this.npmS, pps = this.pps, minSq = this.minSq;
+    const eg = 1 - phase;
+    const cheb = (a, z) => Math.max(Math.abs(((a / n) | 0) - ((z / n) | 0)), Math.abs((a % n) - (z % n)));
+    const wP = pc[PAWN], bP = pc[8 + PAWN];
+    // passed pawns: king support, rook behind, rule of the square
+    let runW = 0, runB = 0;
+    for (let i = 0; i < nPP; i++) {
+      const side = pps[i] > 0 ? 1 : -1, sq = Math.abs(pps[i]) - 1;
+      const r = (sq / n) | 0, c = sq - r * n;
+      const pr = side === 1 ? 0 : n - 1, promo = pr * n + c;
+      let dist = Math.abs(r - pr);
+      if ((side === 1 && r === n - 2) || (side === -1 && r === 1)) dist--;      // double step
+      const ownK = side === 1 ? wk : bk, enK = side === 1 ? bk : wk;
+      const dO = cheb(ownK, promo), dE = cheb(enK, promo);
+      const adv = (n - 1 - dist) / (n - 1);
+      score += side * eg * (dE * 7 - dO * 3) * adv;
+      // rook behind the passed pawn
+      for (let rr = r + side; rr >= 0 && rr < n; rr += side) {
+        const q = b[rr * n + c];
+        if (q === 0) continue;
+        if (q === side * ROOK || q === side * QUEEN) score += side * 18 * eg;
+        break;
+      }
+      // the square: defender has only pawns left and its king cannot catch the pawn
+      if (npmS[side === 1 ? 1 : 0] === 0) {
+        let d2 = dist;
+        for (let rr = r - side; rr !== pr - side; rr -= side) if (b[rr * n + c] !== 0) { d2 += 1; }
+        const tempo = pos.turn === -side ? 1 : 0;
+        if (dE - tempo > d2) { const v = 760 - d2 * 12; if (side === 1) runW = Math.max(runW, v); else runB = Math.max(runB, v); }
+      }
+    }
+    // the side whose pawn queens first decides the race
+    if (runW && runB) score += runW > runB ? 60 : (runB > runW ? -60 : 0);
+    else score += runW - runB;
+
+    const totW = npmS[0] + wP * 100, totB = npmS[1] + bP * 100;
+    // king and pawn against king: key squares and the rook pawn
+    if (npmS[0] === 0 && npmS[1] === 0 && wP + bP === 1) {
+      const side = wP ? 1 : -1, sk = side === 1 ? wk : bk, dk = side === 1 ? bk : wk;
+      let ps = -1; for (let i = 0; i < pos.S; i++) if (b[i] === side * PAWN) { ps = i; break; }
+      const r = (ps / n) | 0, c = ps - r * n, pr = side === 1 ? 0 : n - 1;
+      const rank = side === 1 ? n - r : r + 1;                // 1..n from the pawn's own side
+      const dr = (dk / n) | 0, dc = dk - dr * n, sr = (sk / n) | 0, scc = sk - sr * n;
+      // defender wins the pawn at once
+      if (pos.turn === -side && cheb(dk, ps) === 1 && cheb(sk, ps) > 1) return score * 0.1;
+      if (c === 0 || c === n - 1) {
+        // rook pawn: a draw once the defending king reaches the corner area in front of the pawn
+        if (Math.abs(dc - c) <= 1 && (side === 1 ? dr < r : dr > r)) return side * 15;
+      } else {
+        let key = false;
+        const rows = rank >= n - 3 ? [1, 2] : [2];   // checked against a full KPK table for 12x12
+        for (const k of rows) { const kr = r - side * k; if (kr >= 0 && kr < n && sr === kr && Math.abs(scc - c) <= 1) key = true; }
+        if (rank === n - 1 && sr === pr && Math.abs(scc - c) <= 1) key = true;
+        if (key) return side * (720 + rank * 8);
+        // defender stands right in front of the pawn: opposition decides, search must show it
+        if (dc === c && (side === 1 ? dr < r : dr > r)) score = score * 0.4;
+      }
+    }
+    // opposition in pure pawn endings: the side NOT to move holds it
+    if (npmS[0] === 0 && npmS[1] === 0) {
+      const wr = (wk / n) | 0, wc = wk % n, br = (bk / n) | 0, bc = bk % n;
+      const df = Math.abs(wr - br), dc2 = Math.abs(wc - bc);
+      if ((df === 0 && dc2 % 2 === 0) || (dc2 === 0 && df % 2 === 0) || (df === dc2 && df % 2 === 0)) score += (pos.turn === 1 ? -14 : 14);
+    }
+    // material draws: no pawns and too little extra material to mate
+    const strong = totW > totB ? 1 : (totB > totW ? -1 : 0);
+    if (strong) {
+      const sIdx = strong === 1 ? 0 : 1, lIdx = 1 - sIdx, sOff = strong === 1 ? 0 : 8, lOff = 8 - sOff;
+      const sP = strong === 1 ? wP : bP, lP = strong === 1 ? bP : wP;
+      const sMinOnly = pc[sOff + ROOK] === 0 && pc[sOff + QUEEN] === 0;
+      if (sP === 0) {
+        const diff = npmS[sIdx] - npmS[lIdx];
+        const nMin = pc[sOff + KNIGHT] + pc[sOff + BISHOP] + pc[sOff + CAMEL];
+        if (sMinOnly && (nMin < 2 || pc[sOff + BISHOP] + pc[sOff + CAMEL] === 0 || diff < 400)) score *= 0.06;    // minors that cannot force mate
+        else if (diff < 400) score *= 0.3;                                                      // rook against a minor piece and similar
+      }
+      // mop-up: drive the lone (or nearly lone) king to the edge
+      if (lP === 0 && npmS[lIdx] <= 330 && !sMinOnly && npmS[sIdx] - npmS[lIdx] >= 150) {
+        const lk = strong === 1 ? bk : wk, sk = strong === 1 ? wk : bk;
+        const lr = (lk / n) | 0, lc = lk % n;
+        const cd = Math.max(Math.abs(2 * lr - (n - 1)), Math.abs(2 * lc - (n - 1)));
+        const md = Math.abs(2 * lr - (n - 1)) + Math.abs(2 * lc - (n - 1));
+        let mop = cd * 9 + md * 3 + (2 * n - cheb(sk, lk)) * 7;
+        const ms = minSq[lIdx];
+        if (ms >= 0) {
+          mop += cheb(lk, ms) * 10;                        // separate the defender's piece from its king
+          const mt = Math.abs(b[ms]);
+          if (mt === BISHOP || mt === CAMEL) {             // dangerous corner: the colour of that piece
+            const col = (((ms / n) | 0) + ms % n) & 1;
+            let best = 99;
+            for (const cs of [0, n - 1, (n - 1) * n, n * n - 1]) if (((((cs / n) | 0) + cs % n) & 1) === col) best = Math.min(best, cheb(lk, cs));
+            mop += (n - best) * 5;
+          }
+        }
+        score += strong * mop;
+      }
+    }
+    // bishops of opposite colours with pawns only: drawish
+    if (pc[BISHOP] === 1 && pc[8 + BISHOP] === 1 && npmS[0] === this.val[BISHOP] && npmS[1] === this.val[BISHOP]) {
+      let c1 = -1, c2 = -1;
+      for (let i = 0; i < pos.S; i++) { if (b[i] === BISHOP) c1 = ((((i / n) | 0) + i % n) & 1); else if (b[i] === -BISHOP) c2 = ((((i / n) | 0) + i % n) & 1); }
+      if (c1 !== c2) score *= 0.5;
+    }
+    return score;
   }
 
   hasPieces(us) {
@@ -3490,11 +3617,11 @@ if(typeof module!=='undefined')module.exports=SCHOOL;
 
 var STUDIES=[
 {group:'Новая фигура: превращение в верблюда',id:'st-fork1',type:'find',title:'Вилка при превращении',blurb:'Король и ферзь на одной вилке',
- vk:'12',fen:'12/8P2k/12/7q4/12/12/9K2/12/12/12/12/12 w - - 0 1',
+ vk:'12',fen:'12/8P2k/12/7q4/12/12/9K2/12/12/P11/12/12 w - - 0 1',
  theory:'Белая пешка стоит на i11, ей остался один шаг. Обычно превращают в ферзя, но верблюд на 8×8 не существует, и там этой идеи нет. С поля i12 верблюд прыгает на l11 и на h9.',
  goal:'Ход белых. Найдите превращение, которое выигрывает больше всего. Нажмите на пешку, потом на поле i12, потом выберите фигуру.',
  solution:['i11i12c'],wrong:'Посмотрите на чёрных короля и ферзя: с какого поля одна фигура бьёт обоих?',
- done:'1.i12=В+! Верблюд даёт шах королю на l11 и одновременно бьёт ферзя на h9. Король уходит, потом Вxh9 и белые выигрывают ферзя. По оценке движка, +3,4 против 0 после превращения в ферзя.'},
+ done:'1.i12=В+! Верблюд даёт шах королю на l11 и одновременно бьёт ферзя на h9. Король уходит, потом Вxh9 и белые выигрывают ферзя. Пешка a3 нужна для победы: король и верблюд без пешек мат не ставят. По оценке движка +5,4 против примерно 0 после превращения в ферзя.'},
 {group:'Новая фигура: превращение в верблюда',id:'st-fork2',type:'find',title:'Две цели на одной горизонтали',blurb:'Прыжок на три вбок',
  vk:'12',fen:'12/2k2P2q3/12/12/12/12/5C6/12/12/12/12/2K9 w - - 0 1',
  theory:'Чёрный король на c11 и ферзь на i11 стоят на одной горизонтали через шесть клеток. Верблюд с f12 прыгает на три клетки вбок и одну вниз, то есть на c11 и на i11.',
@@ -3502,11 +3629,11 @@ var STUDIES=[
  solution:['f11f12c'],wrong:'Проверьте, куда прыгает верблюд с f12: три клетки вбок и одна вниз.',
  done:'1.f12=В+! Шах королю c11 и нападение на ферзя i11. После хода короля Вxi11 выигрывает ферзя. Движок даёт +6,4, а за превращение в ферзя только +3,2.'},
 {group:'Новая фигура: превращение в верблюда',id:'st-fork3',type:'find',title:'Сквозь всю доску',blurb:'Ферзь и король далеко друг от друга',
- vk:'12',fen:'12/q2P2k5/12/12/12/12/12/12/12/1K10/12/12 w - - 0 1',
- theory:'Здесь у белых только король и пешка d11, а у чёрных ферзь a11 и король g11. Ферзь стоит на другом краю доски, но верблюду расстояние не мешает.',
+ vk:'12',fen:'12/q2P2k5/12/12/12/12/12/12/12/1K10/P11/12 w - - 0 1',
+ theory:'Здесь у белых король и пешки d11 и a2, а у чёрных ферзь a11 и король g11. Ферзь стоит на другом краю доски, но верблюду расстояние не мешает.',
  goal:'Ход белых. Найдите превращение, после которого белые выигрывают ферзя.',
  solution:['d11d12c'],wrong:'Ферзя нельзя оставлять без внимания: ищите ход, который атакует и короля, и ферзя.',
- done:'1.d12=В+! Верблюд с d12 бьёт короля g11 и ферзя a11. Король уходит и Вxa11. Если превратить в ферзя, позиция примерно равна, по оценке движка около 0.'},
+ done:'1.d12=В+! Верблюд с d12 бьёт короля g11 и ферзя a11. Король уходит и Вxa11. После этого у белых верблюд и пешка a2, по оценке движка +4,9. Если превратить в ферзя, позиция примерно равна, около 0.'},
 {group:'Новая фигура: превращение в верблюда',id:'st-fork4',type:'find',title:'Ещё одна вилка',blurb:'Пешки и ладья в запасе',
  vk:'12',fen:'12/3P2k5/12/2q9/12/12/12/8K3/12/6P5/12/11R w - - 0 1',
  theory:'У чёрных ферзь c9 и король g11, у белых пешки d11 и g2, ладья l1.',
@@ -3571,25 +3698,25 @@ var CORE_STUDIES=[
  theory:'Классика: конь бьёт две фигуры сразу. Здесь чёрные король g10 и ферзь d9 стоят на полях, до которых конь e6 может прыгнуть с одного поля.',
  goal:'Ход белых. Найдите ход, который даёт шах и бьёт ферзя.',
  solution:['e6f8'],wrong:'Куда должен прыгнуть конь, чтобы бить и короля g10, и ферзя d9?',
- done:'1.Кf8+! Король уходит, потом Кxd9. Все остальные ходы коня оставляют позицию равной или проигрывают (движок: +3,0 против −9,7).'},
+ done:'1.Кf8+! Король уходит, потом Кxd9. Все остальные ходы коня оставляют позицию равной или проигрывают (движок: +3,1 против −12,2).'},
 {group:'Основы Каравана: тактика',id:'ct-pin',type:'find',title:'Связанный конь',blurb:'Пешка бьёт то, что не может уйти',
  vk:'12',fen:'12/12/6k5/7b4/6n5/12/5P6/12/12/12/12/1K4R5 w - - 0 1',
  theory:'Чёрный конь g8 стоит между королём g11 и белой ладьёй g1, то есть он связан: если он отойдёт, король окажется под шахом. Бить его ладьёй невыгодно, потому что слон h9 его защищает.',
  goal:'Ход белых. Найдите ход, после которого связанный конь пропадает.',
  solution:['f6f7'],wrong:'Ладья на g8 не годится: слон её съест. Что может напасть на коня, чтобы ему нечем было ответить?',
- done:'1.f7! Пешка нападает на коня, а он связан и не может уйти. Движок даёт +1,8, любой другой ход около −0,3.'},
+ done:'1.f7! Пешка нападает на коня, а он связан и не может уйти. Движок даёт +2,7, любой другой ход около 0.'},
 {group:'Основы Каравана: тактика',id:'ct-skewer',type:'find',title:'Сквозной удар слоном',blurb:'Шах и потеря ферзя за королём',
- vk:'12',fen:'12/12/9q2/12/12/6k5/12/12/12/4B7/12/1K10 w - - 0 1',
+ vk:'12',fen:'12/12/9q2/12/12/6k5/12/12/12/4B7/P11/1K10 w - - 0 1',
  theory:'Король g7 и ферзь j10 стоят на одной длинной диагонали a1–l12. Слон e3 может выйти на эту диагональ с шахом.',
  goal:'Ход белых. Найдите ход, после которого король вынужден отойти и белые берут ферзя.',
  solution:['e3d4'],wrong:'Какое поле на диагонали a1–l12 доступно слону сразу и ставит шах?',
- done:'1.Сd4+! Король уходит с диагонали, потом Сxj10. Движок: +3,7. Остальные ходы теряют: ферзь чёрных сильнее.'},
+ done:'1.Сd4+! Король уходит с диагонали, потом Сxj10. Движок: +5,2. Остальные ходы теряют: ферзь чёрных сильнее. Пешка a2 здесь нужна: король и слон без пешек мат поставить не могут.'},
 {group:'Основы Каравана: тактика',id:'ct-disc',type:'find',title:'Открытый шах конём',blurb:'Конь с шахом открывает ладью',
  vk:'12',fen:'12/12/3q8/12/12/7k4/12/3N8/12/12/12/1K1R8 w - - 0 1',
  theory:'Конь d5 стоит на вертикали d перед ладьёй d1. Если он уйдёт с шахом, король должен ответить на шах, а ладья в это время ударит по ферзю d10.',
  goal:'Ход белых. Найдите ход коня, который одновременно даёт шах.',
  solution:['d5f6'],wrong:'С какого поля конь бьёт короля h7? Попробуйте поля, куда он может прыгнуть с d5.',
- done:'1.Кf6+! Король уходит, и Лxd10. Движок: +5,5. Любой тихий ход теряет коня: ферзь d10 бьёт его.'},
+ done:'1.Кf6+! Король уходит, и Лxd10. Движок: +7,4. Любой тихий ход теряет коня: ферзь d10 бьёт его.'},
 {group:'Основы Каравана: тактика',id:'ct-mate',type:'find',title:'Жертва ферзя ради мата',blurb:'Мат на последней горизонтали',
  vk:'12',fen:'2r4k4/6ppp3/12/12/12/3Q8/12/12/12/12/12/3R7K w - - 0 1',
  theory:'Чёрный король h12 прикрыт своими пешками g11, h11 и i11, а ладья c12 охраняет горизонталь. Белая ладья d1 стоит на одной вертикали с ферзём.',
