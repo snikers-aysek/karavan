@@ -1,0 +1,1926 @@
+<title>Караван</title>
+<meta name="claude:search" content="Шахматы на доске 12 на 12 с новой фигурой верблюдом, который ходит буквой 3+1. Можно играть против бота четырёх уровней, вдвоём или смотреть бой бота против бота, расставить свою позицию в редакторе, пройти первые уроки, разобрать партию с лучшими ходами и стрелками, загрузить и сохранить PGN, выбрать тему, цвет доски и стиль фигур. Похоже на шахматные варианты вроде Capablanca chess и Grand Chess.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;600&display=swap">
+<style>
+/* Layout: one centred column, a tab bar over a board-first game view, rules as a long reading page */
+:root{
+  --bg:#F2F4F0; --surface:#FFFFFF; --fg:#1B2220; --muted:#5C6761; --line:#D8DDD5;
+  --accent:#4C7A34; --accent-ink:#FFFFFF; --chip:#E7ECE3; --bad:#B3392E; --warn:#B7791F; --good:#3F7D2A;
+  --sq-l:#EBECD0; --sq-d:#739552; --hl:#F6E27A; --hl2:#E8D96A; --chk:#F09595; --hint:rgba(0,0,0,.2);
+  --f-display:'Unbounded','Onest',system-ui,sans-serif;
+  --f-body:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121715; --surface:#1A211E; --fg:#E7ECE6; --muted:#96A39A; --line:#2B3530;
+    --accent:#8CC165; --accent-ink:#10200A; --chip:#232C27; --bad:#E58A80; --warn:#E0B04C; --good:#8CC165; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121715; --surface:#1A211E; --fg:#E7ECE6; --muted:#96A39A; --line:#2B3530;
+  --accent:#8CC165; --accent-ink:#10200A; --chip:#232C27; --bad:#E58A80; --warn:#E0B04C; --good:#8CC165; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:16px;min-width:0}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--f-display);font-weight:600;font-size:26px;letter-spacing:-.01em;margin:0}
+.sub{color:var(--muted);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;gap:0;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;padding:10px 12px;white-space:nowrap;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font-weight:500}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.panel[hidden]{display:none!important}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+.ctl{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ctl[hidden]{display:none}
+.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.seg{display:flex;background:var(--chip);border-radius:8px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:none;padding:6px 8px;border-radius:6px;color:var(--muted);font-size:14px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+#s-level,#s-level2,#s-char,#s-char2,#s-coach{flex-wrap:wrap}
+#s-level button,#s-level2 button,#s-char button,#s-char2 button,#s-coach button{flex:1 1 30%}
+.chat{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.chat[hidden]{display:none}
+.rep{padding:12px 14px;margin-top:6px}.rep-side{margin-bottom:10px;font-size:14px}
+.rep-ph{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:4px 0}
+.rep-ph .ph{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13px}.rep-ph small{color:var(--muted)}
+.rep-adv{margin-top:4px;font-size:13px}.rep-adv ul{margin:4px 0 0;padding-left:18px}
+.rep[hidden]{display:none}
+.chat.cursed{border-color:#e5242b;box-shadow:0 0 0 1px #e5242b inset}
+.chat.paladin{border-color:#c9a227;box-shadow:0 0 12px rgba(255,213,74,.6)}
+.chav img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.lock{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center}
+.lock[hidden]{display:none}
+.lock img{width:70%;max-width:260px;border-radius:14px;box-shadow:0 0 40px #e5242b}
+.chav{flex:none;width:48px;height:48px}
+.chtx{min-width:0;font-size:14px;line-height:1.3}.chtx b{display:block;font-size:13px;color:var(--muted)}
+.las .lz{animation:lz .9s ease-out forwards}.las .lz.g{opacity:.55}
+@keyframes lz{0%{opacity:1}100%{opacity:0}}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status{font-weight:600;min-height:24px}
+.status.over{color:var(--accent)}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:14px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+#bd{display:grid;width:100%;max-width:640px;margin:0 auto;border-radius:8px;overflow:hidden;touch-action:manipulation}
+.sq{position:relative;aspect-ratio:1/1;min-width:0;overflow:hidden;border:0;padding:0;margin:0;border-radius:0;cursor:pointer;color:inherit}
+.pc{position:absolute;inset:3%;pointer-events:none}
+.pc svg{width:100%;height:100%;display:block}
+.sq.sel{background:var(--hl)!important}
+.sq.lst{background:var(--hl2)!important}
+.sq.hnt{box-shadow:inset 0 0 0 3px #FFB020}
+.sq.chk{background:var(--chk)!important}
+.sq.dot::after{content:"";position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:var(--hint)}
+.sq.cap::after{content:"";position:absolute;inset:2px;border-radius:50%;border:3px solid var(--hint)}
+.sq:focus-visible{outline-offset:-3px}
+.lb{position:absolute;font-size:9px;font-weight:600;line-height:1;pointer-events:none}
+.promo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+.promo[hidden]{display:none}
+.promo button{width:52px;height:52px;border:1px solid var(--line);border-radius:8px;background:var(--sq-l);padding:3px}
+.promo svg{width:100%;height:100%}
+.log{font-family:var(--f-mono);font-size:13px;line-height:1.8;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;max-height:160px;overflow-y:auto;word-spacing:.15em}
+.log .n{color:var(--muted)}
+.log .m{display:inline-block;margin-right:.35em}
+.log .m.cur{background:var(--chip);border-radius:4px;padding:0 4px}
+.note{color:var(--muted);font-size:13px}
+.netbox{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.netbox textarea{width:100%;box-sizing:border-box;font:12px/1.3 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--bg);color:var(--fg);resize:vertical}
+#obd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));width:100%;max-width:520px;margin:0 auto;border-radius:8px;overflow:hidden}
+.osq{position:relative;aspect-ratio:1/1;min-width:0;overflow:hidden}
+#o-line .m{cursor:pointer;border-radius:4px}
+.osq.bst{box-shadow:inset 0 0 0 3px #FFB020}
+#abd{display:grid;width:100%;max-width:520px;margin:0 auto;border-radius:8px;overflow:hidden}
+.prog{height:4px;background:var(--chip);border-radius:2px;overflow:hidden;margin-bottom:8px}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.sumrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
+.sc b{font-size:14px}
+.lines{margin:6px 0 0;padding-left:20px;font-family:var(--f-mono);font-size:12.5px;line-height:1.7}
+.lines li{margin-bottom:2px}
+.sc span{color:var(--muted)}
+.tg{font-size:12px;font-weight:600;border-radius:6px;padding:1px 8px;background:var(--chip);color:var(--muted)}
+.tg.k0{color:var(--good)} .tg.k1{color:var(--warn)} .tg.k2{color:var(--warn)} .tg.k3{color:var(--bad)}
+#a-line .m{border:0;background:none;padding:0 4px;font:inherit;color:inherit;cursor:pointer;border-radius:4px}
+#a-line .m.cur{background:var(--chip)}
+#a-line .m.k1,#a-line .m.k2{color:var(--warn)}
+#a-line .m.k3{color:var(--bad)}
+#bdw,#abw{position:relative;width:100%;margin:0 auto}
+#bdw{max-width:640px}
+#abw{max-width:520px}
+#bdw #bd,#abw #abd{margin:0;max-width:none}
+.arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+
+.sq{transition:background-color .18s}
+.osq{transition:background-color .18s}
+.sq.dot::after,.sq.cap::after{animation:pop .16s ease-out}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes arrin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .panel:not([hidden]){animation:fadein .28s ease-out}
+  .arr g{animation:arrin .25s ease-out}
+  body,.card,.btn,.log,.controls,.sc{transition:background-color .25s,color .25s,border-color .25s}
+}
+@media (prefers-reduced-motion:reduce){.sq.dot::after,.sq.cap::after{animation:none}}
+.look summary{cursor:pointer;color:var(--muted);font-size:14px;padding:4px 0}
+.pgn textarea{width:100%;min-height:96px;font-family:var(--f-mono);font-size:12.5px;line-height:1.5;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+.pal{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+.pal button{aspect-ratio:1/1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:2px;font-size:11px;color:var(--muted)}
+.pal button svg{width:100%;height:100%;display:block}
+.pal button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;color:var(--fg)}
+.pal .wide{grid-column:span 2;aspect-ratio:auto;padding:6px 4px;font-size:13px}
+#ebw{position:relative;width:100%;max-width:520px;margin:0 auto}
+#ebd{display:grid;width:100%;border-radius:8px;overflow:hidden;touch-action:manipulation}
+#ebd .osq{cursor:pointer}
+#ebd .osq.pick{box-shadow:inset 0 0 0 3px #FFB020}
+.fen{width:100%;font-family:var(--f-mono);font-size:12px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;resize:vertical}
+.lcards{display:flex;flex-direction:column;gap:8px}
+.lgrp{margin:12px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lcard{display:flex;align-items:center;gap:12px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lcard .no{flex:none;width:30px;height:30px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-weight:600;font-size:14px}
+.lcard.ok .no{background:var(--accent);color:var(--accent-ink)}
+.lcard b{display:block;font-size:15px}
+.lcard span.s{color:var(--muted);font-size:13px}
+#lbw{position:relative;width:100%;max-width:520px;margin:0 auto}
+#lbd{display:grid;width:100%;border-radius:8px;overflow:hidden;touch-action:manipulation}
+#lbd .osq{cursor:pointer}
+#lbd .osq.sel{box-shadow:inset 0 0 0 3px #FFB020}
+#lbd .osq.ringq{box-shadow:inset 0 0 0 3px #3B82F6}
+#lbd .osq.lastq{box-shadow:inset 0 0 0 3px rgba(255,176,32,.7)}
+#lbd .osq.mk{box-shadow:inset 0 0 0 4px #FFB020}
+#lbd .osq.okq{box-shadow:inset 0 0 0 4px #22A06B}
+#lbd .osq.badq{box-shadow:inset 0 0 0 4px #E5484D}
+#lbd .osq.miss{box-shadow:inset 0 0 0 4px #E5484D;outline:2px dashed #E5484D;outline-offset:-6px}
+#lbd .osq.dot::after{content:"";position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:var(--hint);animation:pop .16s ease-out}
+#lbd .osq.cap::after{content:"";position:absolute;inset:2px;border-radius:50%;border:3px solid var(--hint);animation:pop .16s ease-out}
+@keyframes shake{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+#lbw.shake{animation:shake .3s}
+.fb-ok b{color:var(--accent)} .fb-no b{color:var(--bad)}
+#l-view{display:flex;flex-direction:column;gap:12px}
+#l-view[hidden]{display:none}
+#l-view h2,#l-view p{margin:0}
+#gw{width:100%;max-width:670px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+.brow{display:flex;gap:6px;align-items:stretch}
+#gw #bdw{flex:1;min-width:0;max-width:none;margin:0}
+.evbar{position:relative;width:22px;flex:none;border-radius:6px;overflow:hidden;background:#3C3A37;box-shadow:0 0 0 1px var(--line)}
+.evbar[hidden]{display:none}
+#evfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#F4F2EC;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.evbar.flip #evfill{bottom:auto;top:0}
+#evtxt{position:absolute;left:0;right:0;text-align:center;font-size:9.5px;font-weight:700;line-height:1;padding:3px 0;font-variant-numeric:tabular-nums}
+.capr{display:flex;align-items:center;gap:8px;min-height:24px;font-size:13px;color:var(--muted);padding-left:28px;flex-wrap:wrap}
+.capr b{color:var(--fg);font-weight:600;font-size:13px}
+.capr .ic{display:inline-flex}
+.capr .ic svg{width:20px;height:20px;margin-right:-9px}
+.capr .ic:last-of-type svg{margin-right:0}
+.capr .adv{font-weight:600;color:var(--fg)}
+.mvcap{margin:0;font-size:14px;padding-left:28px}
+.sym{display:inline-grid;place-items:center;min-width:15px;height:15px;border-radius:8px;font-size:9px;font-weight:700;color:#fff;font-style:normal;margin-left:2px;vertical-align:1px;padding:0 3px}
+.bdg{position:absolute;right:1px;top:1px;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);z-index:2;padding:0 3px;animation:pop .2s ease-out}
+.gsum{display:flex;flex-direction:column;gap:4px;padding-left:28px;font-size:12.5px;color:var(--muted)}
+.gsum .row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.gsum .row b{color:var(--fg);width:58px;font-weight:600}
+.gsum .cp{display:inline-flex;align-items:center;gap:3px;background:var(--chip);border-radius:10px;padding:1px 7px 1px 2px;color:var(--fg)}
+/* rules */
+.rules{display:flex;flex-direction:column;gap:22px}
+.rules h2{font-family:var(--f-display);font-weight:500;font-size:16px;margin:0 0 8px;letter-spacing:-.005em}
+.rules p{margin:0 0 8px;max-width:62ch}
+.rules ul{margin:0;padding-left:20px;max-width:62ch}
+.rules li{margin-bottom:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.ic{width:44px}
+td.ic svg{width:34px;height:34px;display:block}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start}
+.diagram{display:block;max-width:100%;height:auto;border-radius:6px}
+.cap2{font-size:13px;color:var(--muted);margin-top:6px}
+kbd,.mono{font-family:var(--f-mono);font-size:13px;background:var(--chip);border-radius:4px;padding:1px 5px}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat div{background:var(--chip);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:var(--f-display);font-weight:500;font-size:20px}
+.stat span{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.seg button,.btn{transition:background .12s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Караван</h1>
+    <span class="sub">шахматы с верблюдами · 12×12</span>
+    <button class="btn" id="b-theme" type="button" aria-label="Сменить тему"></button>
+  </header>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-play" aria-controls="play" aria-selected="true">Игра</button>
+    <button class="tab" role="tab" id="tab-open" aria-controls="open" aria-selected="false">Дебюты</button>
+    <button class="tab" role="tab" id="tab-learn" aria-controls="learn" aria-selected="false">Уроки</button>
+    <button class="tab" role="tab" id="tab-edit" aria-controls="edit" aria-selected="false">Редактор</button>
+    <button class="tab" role="tab" id="tab-ana" aria-controls="ana" aria-selected="false">Анализ</button>
+    <button class="tab" role="tab" id="tab-strat" aria-controls="strat" aria-selected="false">Стратегия</button>
+    <button class="tab" role="tab" id="tab-rules" aria-controls="rules" aria-selected="false">Правила</button>
+  </div>
+
+  <section class="panel" id="play" role="tabpanel" aria-labelledby="tab-play">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="controls">
+        <div class="ctl"><span class="lbl">Размер доски</span>
+          <div class="seg" id="s-size" role="group" aria-label="Размер доски"></div></div>
+        <div class="ctl"><span class="lbl">Соперник</span>
+          <div class="seg" id="s-mode" role="group" aria-label="Соперник"></div></div>
+        <div class="ctl" id="c-side"><span class="lbl">Вы играете</span>
+          <div class="seg" id="s-side" role="group" aria-label="Цвет"></div></div>
+        <div class="ctl" id="c-level"><span class="lbl" id="l-level">Уровень бота</span>
+          <div class="seg" id="s-level" role="group" aria-label="Уровень бота"></div></div>
+        <div class="ctl" id="c-char"><span class="lbl" id="l-char">Персонаж</span>
+          <div class="seg" id="s-char" role="group" aria-label="Персонаж"></div></div>
+        <div class="ctl" id="c-coach" hidden><span class="lbl">Тренер</span>
+          <div class="seg" id="s-coach" role="group" aria-label="Тренер"></div></div>
+        <div class="ctl" id="c-char2" hidden><span class="lbl">Персонаж чёрных</span>
+          <div class="seg" id="s-char2" role="group" aria-label="Персонаж чёрных"></div></div>
+        <div class="ctl" id="c-level2" hidden><span class="lbl">Уровень чёрных</span>
+          <div class="seg" id="s-level2" role="group" aria-label="Уровень чёрных"></div></div>
+      </div>
+      <div class="netbox" id="net-box" hidden>
+        <div class="btns"><button class="btn" id="n-host" type="button">Создать игру</button><button class="btn" id="n-join" type="button">Присоединиться</button><button class="btn" id="n-close" type="button" hidden>Отключиться</button></div>
+        <p class="note" id="n-note"></p>
+        <div id="n-w1" hidden><label class="lbl" id="n-l1" for="n-t1"></label><textarea id="n-t1" rows="3" readonly></textarea><div class="btns"><button class="btn" id="n-c1" type="button">Копировать код</button></div></div>
+        <div id="n-w2" hidden><label class="lbl" id="n-l2" for="n-t2"></label><textarea id="n-t2" rows="3" placeholder="Вставьте код сюда"></textarea><div class="btns"><button class="btn primary" id="n-go" type="button">Подключить</button></div></div>
+      </div>
+      <div class="bar">
+        <div class="status" id="st" aria-live="polite"></div>
+        <div class="btns">
+          <button class="btn" id="b-undo">Отменить ход</button>
+          <button class="btn" id="b-flip">Перевернуть</button>
+          <button class="btn primary" id="b-new">Новая игра</button>
+          <button class="btn" id="b-resign" type="button" hidden>Сдаться</button>
+        </div>
+      </div>
+      <details class="look"><summary>Оформление: доска и фигуры</summary>
+        <div class="controls" style="margin-top:8px">
+          <div class="ctl"><span class="lbl">Цвет доски</span><div class="seg" id="s-board" role="group" aria-label="Цвет доски"></div></div>
+          <div class="ctl"><span class="lbl">Стиль фигур</span><div class="seg" id="s-pieces" role="group" aria-label="Стиль фигур"></div></div>
+          <div class="ctl"><span class="lbl">Эвал бар</span><div class="seg" id="s-evb" role="group" aria-label="Эвал бар"></div></div>
+          <div class="ctl"><span class="lbl">Оценка ходов</span><div class="seg" id="s-lab" role="group" aria-label="Оценка ходов"></div></div>
+        </div></details>
+      <details class="look"><summary>Сюжетный режим</summary>
+        <div class="controls" style="margin-top:8px">
+          <div class="ctl"><span class="lbl">Сюжетный режим (боты-персонажи, лазеры, проклятия)</span><div class="seg" id="s-safe" role="group" aria-label="Сюжетный режим"></div></div>
+          <div id="story-box" hidden><p class="note" id="curse-info" style="margin:0"></p>
+          <div class="btns"><button class="btn" id="b-uncurse" type="button">Снять все проклятия</button></div></div>
+        </div></details>
+      <div class="btns">
+        <button class="btn" id="b-hint" type="button">Подсказка</button>
+        <button class="btn" id="b-pause" type="button" hidden>Пауза</button>
+        <button class="btn" id="b-step" type="button" hidden>Ход</button>
+        <button class="btn" id="b-pgn" type="button">PGN</button>
+        <button class="btn" id="b-rep" type="button">Сводка</button>
+        <button class="btn" id="b-ana" type="button">Анализ партии</button>
+      </div>
+      <div id="gw">
+        <div id="chat" class="chat" aria-live="polite" hidden></div>
+        <div class="capr" id="cap-top"></div>
+        <div class="brow">
+          <div id="evbar" class="evbar" aria-label="Оценка позиции"><div id="evfill"></div><span id="evtxt"></span></div>
+          <div id="bdw"><div id="bd" role="grid" aria-label="Шахматная доска"></div><svg id="arr" class="arr" aria-hidden="true"></svg><svg id="las" class="arr las" aria-hidden="true"></svg><div id="lock" class="lock" hidden></div></div>
+        </div>
+        <div class="capr" id="cap-bot"></div>
+        <p class="mvcap" id="mv-cap" aria-live="polite" hidden></p>
+        <div id="g-sum" class="gsum" hidden></div>
+        <div id="g-rep" class="card rep" hidden></div>
+      </div>
+      <div class="promo" id="promo" hidden></div>
+      <div>
+        <div class="bar" style="margin-bottom:6px"><span class="lbl">Ходы</span>
+          <div class="seg" id="s-lang" role="group" aria-label="Нотация" style="min-width:150px"></div></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel rules" id="open" role="tabpanel" aria-labelledby="tab-open" hidden>
+    <div class="seg" id="s-open" role="group" aria-label="Дебют"></div>
+    <div>
+      <h2 id="o-title"></h2>
+      <p id="o-idea"></p>
+      <ul id="o-points"></ul>
+    </div>
+    <div>
+      <div id="obd" role="img" aria-label="Доска с основной линией дебюта"></div>
+      <div class="bar" style="margin-top:10px">
+        <div class="btns">
+          <button class="btn" id="o-first" aria-label="В начало">⏮</button>
+          <button class="btn" id="o-prev">Назад</button>
+          <button class="btn primary" id="o-next">Дальше</button>
+          <button class="btn" id="o-last" aria-label="В конец">⏭</button>
+        </div>
+        <button class="btn" id="o-play"></button>
+      </div>
+      <div class="card" id="o-note" style="margin-top:10px;min-height:64px"></div>
+    </div>
+    <div>
+      <div class="bar" style="margin-bottom:6px"><span class="lbl">Основная линия</span></div>
+      <div class="log" id="o-line"></div>
+      <p class="cap2" id="o-check"></p>
+    </div>
+    <div>
+      <h2>Ловушки, которые нашёл движок</h2>
+      <div class="card"><ul id="o-traps"></ul></div>
+      <p class="cap2">Проверка движком не заменяет теорию: он ищет на 7 полуходов, так что живой соперник может найти больше.</p>
+    </div>
+  </section>
+
+  <section class="panel rules" id="strat" role="tabpanel" aria-labelledby="tab-strat" hidden>
+    <div>
+      <h2>Главные уроки</h2>
+      <ul>
+        <li><b>Пешки b и k слабы.</b> Их не защищает ни одна фигура, а за ними стоит ладья на длинной диагонали. Закрой диагонали конями (Кc3, Кj3 за белых; Кd10, Кi10 за чёрных) раньше, чем соперник выведет слона.</li>
+        <li><b>Не ставь верблюда на d4, i4, d9, i9 без опоры.</b> Пока линии закрыты, это нормально. Когда они откроются, ферзь или слон бьют верблюда, а он не может отступить на соседнее поле.</li>
+        <li><b>Верблюд не бьёт соседние поля.</b> Фигуру рядом с ним нельзя взять, пока не отойдёшь на дистанцию 3+1. Этим пользуются и в защите, и в атаке.</li>
+        <li><b>Рокировка медленная.</b> Короткая требует убрать четыре фигуры, длинная пять. Начни с неё раньше, чем в классике.</li>
+        <li><b>Ранние вилки редки.</b> Движок проверил все первые ходы и ответы: опасных всего 0,3% пар (в основном после g3 и g4). Но дальние вилки верблюдом и конём всё равно ищи каждый ход.</li>
+        <li><b>Король и верблюд против короля не мат.</b> Если нужна победа, оставляй ладью или ферзя.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Четыре стиля</h2>
+      <div class="card">
+        <p><b>Спокойная атака.</b> Развивай коней, поставь верблюда за пешечной опорой, рокируйся, потом открывай линию. Образец: Канадская партия на вкладке «Дебюты». Плюс: почти нет риска. Минус: соперник успевает собраться.</p>
+        <p><b>Спокойная защита.</b> Сначала закрой b11 и k11 конями, верблюда выводи на k9, а не на i9, и рокируйся. Образец: Шведская защита. Плюс: надёжно. Минус: инициатива у соперника, нужно терпение.</p>
+        <p><b>Агрессивная атака.</b> Цель одна: незащищённая пешка b или k. Слон на e5 с угрозой Сxk11 и Сxl12, или ферзь на b5 на b11. Это работает, если соперник пропустил коней на c10/d10/i10/j10. Против точной игры это потеря времени.</p>
+        <p><b>Агрессивная защита.</b> Контрудар: …e10 и …Сh8 против b2, …h10 и …Се8 против k2. Работает только если у белых нет Кc3 и Кj3. Движок показал, что при правильной игре белых это проигрывает пешку, поэтому применяй как ловушку, а не как план.</p>
+      </div>
+    </div>
+
+    <div>
+      <h2>Пешечные цепи</h2>
+      <p>Пешка бьёт по диагонали вперёд, поэтому её защищает пешка, стоящая на диагонали позади. Цепь, например h2–g3–f4, держится на «основании» (h2): его можно атаковать, а вершину нельзя взять, пока цела вся цепь.</p>
+      <p>Атакуй основание, а не вершину. Свои фигуры ставь на поля, которые цепь контролирует: h3 прикрывает g4 и i4, c3 прикрывает b4 и d4. Это и есть опора для верблюда.</p>
+      <p>Верблюд перепрыгивает цепь, так что она его не блокирует. Но поля, которые бьёт пешка, для чужого верблюда остаются опасными. Пешечный ход назад не возвращается, поэтому каждый ход вроде h3 оставляет слабое поле, а на 12×12 таких полей больше.</p>
+    </div>
+
+    <div>
+      <h2>Почему ранний ферзь ошибка</h2>
+      <p>Я прогнал движком три типичных выхода ферзя на глубину 9. Оценка в сотых пешки для белых:</p>
+      <div class="card tblwrap"><table>
+        <tr><th>Линия</th><th>Потеря</th></tr>
+        <tr><td>1.e3 2.Фb5 3.Фd3</td><td>≈ −0,2</td></tr>
+        <tr><td>1.f4 2.Фf3 3.Фh3</td><td>≈ −0,25</td></tr>
+        <tr><td>1.g3 2.Фl7</td><td>≈ −0,15</td></tr>
+      </table></div>
+      <p>Это не потеря фигуры, а потерянные ходы: за те же ходы можно было развить коней. Ферзь на открытой доске быстро получает удары от коней и верблюдов, и каждый такой удар даёт сопернику ход бесплатно.</p>
+      <p>На 12×12 наказание мягче, чем на 8×8: доска большая, ферзю есть куда отступить. Исключение в обратную сторону: если у соперника не прикрыта пешка b11 или b2, рейд ферзём может выиграть её. Это оценка движка на 9 полуходов, а не доказанная теория.</p>
+    </div>
+  </section>
+
+  <section class="panel rules" id="ana" role="tabpanel" aria-labelledby="tab-ana" hidden>
+    <div class="pgn card" style="padding:14px">
+      <h2>PGN</h2>
+      <p class="note">Запись партии в английской нотации (C верблюд, N конь). Вставьте чужую партию и нажмите «Загрузить и разобрать».</p>
+      <textarea id="pgn-t" spellcheck="false" placeholder='[Event "Караван"] 1. e4 e9 2. Nc3 …'></textarea>
+      <div class="btns" style="margin-top:8px">
+        <button class="btn" id="pgn-cur" type="button">Взять из игры</button>
+        <button class="btn" id="pgn-copy" type="button">Копировать</button>
+        <button class="btn primary" id="pgn-load" type="button">Загрузить и разобрать</button>
+      </div>
+      <p class="note" id="pgn-msg" aria-live="polite" style="margin-top:6px"></p>
+    </div>
+    <div id="a-empty" class="card" style="padding:14px">
+      <h2>Анализ партии</h2>
+      <p>Сыграйте партию на вкладке «Игра» и нажмите «Анализ». Движок пройдёт по каждой позиции, отметит неточности и ошибки и покажет, какой ход был лучше.</p>
+      <button class="btn primary" id="a-go-empty" type="button">Перейти к игре</button>
+    </div>
+    <div id="a-main" hidden>
+      <div class="bar" style="margin-bottom:8px"><div class="status" id="a-st" aria-live="polite"></div>
+        <div class="btns"><button class="btn" id="a-bad" type="button">К ошибке ›</button><button class="btn" id="a-redo" type="button">Глубже</button></div></div>
+      <div class="prog" id="a-prog"><i></i></div>
+      <div id="a-sum" class="sumrow"></div>
+      <div class="card" style="padding:8px"><svg id="a-graph" viewBox="0 0 320 90" role="img" aria-label="График оценки партии" style="width:100%;height:auto;display:block;cursor:pointer"></svg>
+        <p class="note" style="margin:2px 4px 0">Выше середины лучше белым, ниже лучше чёрным. Нажмите на график, чтобы перейти к ходу.</p></div>
+      <div id="abw"><div id="abd"></div><svg id="aarr" class="arr" aria-hidden="true"></svg></div>
+      <div class="btns" style="justify-content:center">
+        <button class="btn" id="a-first" type="button" aria-label="В начало">«</button>
+        <button class="btn" id="a-prev" type="button">‹ Назад</button>
+        <button class="btn primary" id="a-next" type="button">Дальше ›</button>
+        <button class="btn" id="a-last" type="button" aria-label="В конец">»</button>
+      </div>
+      <div class="card" id="a-note" style="padding:12px 14px"></div>
+      <div>
+        <div class="bar" style="margin-bottom:6px"><span class="lbl">Ходы с оценкой</span></div>
+        <div class="log" id="a-line" style="max-height:220px"></div>
+        <p class="note">Оценка движка на небольшую глубину. Она хорошо ловит зевки и потерю материала, а тонкие позиционные решения может оценить неточно. Жёлтая стрелка и рамка показывают ход, который советует движок, красная стрелка сыгранный ход, если он был неточным.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel rules" id="edit" role="tabpanel" aria-labelledby="tab-edit" hidden>
+    <div>
+      <h2>Редактор доски</h2>
+      <p class="note">Расставьте любую позицию: выберите фигуру внизу и нажимайте на клетки. «Двигать» переносит фигуру, «Убрать» стирает. Потом сыграйте её с ботом или разберите движком.</p>
+    </div>
+    <div class="ctl"><span class="lbl">Размер доски</span><div class="seg" id="e-size" role="group" aria-label="Размер доски редактора"></div></div>
+    <div id="ebw"><div id="ebd"></div><svg id="earr" class="arr" aria-hidden="true"></svg></div>
+    <div class="pal" id="e-pal" role="group" aria-label="Фигуры"></div>
+    <div class="controls">
+      <div class="ctl"><span class="lbl">Ход</span><div class="seg" id="e-turn" role="group" aria-label="Чей ход"></div></div>
+      <div class="ctl"><span class="lbl">Рокировка</span><div class="seg" id="e-castle" role="group" aria-label="Рокировка"></div></div>
+    </div>
+    <div class="btns">
+      <button class="btn" id="e-start" type="button">Начальная</button>
+      <button class="btn" id="e-clear" type="button">Очистить</button>
+      <button class="btn" id="e-flip" type="button">Перевернуть</button>
+    </div>
+    <div class="card" style="padding:12px 14px"><p id="e-msg" style="margin:0" aria-live="polite"></p></div>
+    <div class="btns">
+      <button class="btn primary" id="e-bot" type="button">Играть с ботом</button>
+      <button class="btn" id="e-two" type="button">Вдвоём</button>
+      <button class="btn" id="e-c-calm" type="button">С тренером</button>
+      <button class="btn" id="e-c-m" type="button" hidden>С тренером Миттенсом</button>
+      <button class="btn" id="e-c-l" type="button" hidden>С тренером Леви</button>
+      <button class="btn" id="e-c-f" type="button" hidden>С тренером Фишером</button>
+      <button class="btn" id="e-bb" type="button">Бот против бота</button>
+      <button class="btn" id="e-an" type="button">Лучшие ходы</button>
+    </div>
+    <div id="e-res"></div>
+    <div>
+      <span class="lbl">FEN</span>
+      <textarea id="e-fen" class="fen" spellcheck="false" rows="2"></textarea>
+      <div class="btns" style="margin-top:6px"><button class="btn" id="e-fenload" type="button">Загрузить FEN</button><button class="btn" id="e-fencopy" type="button">Копировать</button></div>
+      <p class="note" id="e-fenmsg" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="panel rules" id="learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+    <div id="l-list">
+      <div class="btns" style="margin-bottom:8px"><button class="btn" id="l-cs-c" type="button">Основы Каравана</button><button class="btn" id="l-cs-s" type="button">Большая школа</button><button class="btn" id="l-cs-t" type="button">Этюды</button><button class="btn" id="l-cs-b" type="button">Новая фигура</button></div>
+      <h2 id="l-hd">Большая школа</h2>
+      <p class="note" id="l-sub"></p>
+      <div id="l-cards" class="lcards"></div>
+    </div>
+    <div id="l-view" hidden>
+      <div class="bar"><button class="btn" id="l-back" type="button">‹ К урокам</button><span class="lbl" id="l-num"></span></div>
+      <h2 id="l-title" style="margin-top:10px"></h2>
+      <p id="l-theory"></p>
+      <div id="lbw"><div id="lbd"></div><svg id="larr" class="arr" aria-hidden="true"></svg></div>
+      <div class="promo" id="l-promo" hidden></div>
+      <div class="card" style="padding:12px 14px"><p id="l-goal" style="margin:0"></p></div>
+      <div class="card" id="l-fb" style="padding:12px 14px" hidden aria-live="polite"></div>
+      <p class="note" id="l-prog" hidden></p>
+      <div class="btns">
+        <button class="btn primary" id="l-check" type="button" hidden>Проверить</button>
+        <button class="btn" id="l-again" type="button" hidden>Новая задача</button>
+        <button class="btn" id="l-hint" type="button">Подсказка</button>
+        <button class="btn" id="l-reset" type="button">Сначала</button>
+        <button class="btn primary" id="l-next" type="button" disabled>Дальше ›</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel rules" id="rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
+    <div>
+      <h2>Что это за игра</h2>
+      <p>Обычные шахматы на доске 12×12 с одной новой фигурой, верблюдом. Всё остальное работает как в классике: тот же шах, мат и пат, пешки, рокировка и взятие на проходе.</p>
+      <p>На вкладке «Игра» можно переключиться на доски 10×10 и 8×8. На 8×8 это обычные шахматы, их удобно взять для сравнения.</p>
+    </div>
+
+    <div>
+      <h2>Расстановка</h2>
+      <div class="card"><div id="setup"></div>
+        <div class="cap2">Показаны четыре крайние линии у белых и чёрных, остальное пусто. Слева направо: ладья, конь, верблюд, слон, конь, ферзь, король, конь, слон, верблюд, конь, ладья. Ферзь стоит на f, король на g, как в обычных шахматах.</div></div>
+    </div>
+
+    <div>
+      <h2>Фигуры</h2>
+      <div class="card tblwrap"><table id="ptab"></table></div>
+    </div>
+
+    <div>
+      <h2>Как ходит верблюд</h2>
+      <div class="pair">
+        <div class="card"><div id="camelDiagram"></div>
+          <div class="cap2">Точки показывают поля, куда верблюд прыгает из центра.</div></div>
+        <ul>
+          <li>Три клетки по прямой и одна в сторону, то есть ход «3+1». У коня то же самое, только 2+1.</li>
+          <li>Верблюд прыгает через любые фигуры, свои и чужие.</li>
+          <li>Он не бьёт соседние клетки, поэтому вплотную к нему король в безопасности.</li>
+          <li>Верблюд всегда остаётся на полях одного цвета, как слон. Поэтому у каждой стороны два верблюда, по одному на каждый цвет полей.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div>
+      <h2>Рокировка</h2>
+      <ul>
+        <li><span class="mono">0-0</span> (короткая): король идёт с g на i, ладья с l на h.</li>
+        <li><span class="mono">0-0-0</span> (длинная): король идёт с g на e, ладья с a на f.</li>
+        <li>Между королём и ладьёй все поля пусты. Ни король, ни эта ладья раньше не ходили. Король не под шахом, и поля, через которые он проходит и куда встаёт, не под боем.</li>
+        <li>Верблюд бьёт через пешки, так что перед рокировкой проверяй, какие поля он контролирует.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Пешки</h2>
+      <ul>
+        <li>С начальной линии пешка может пойти на одну или две клетки. Бьёт по диагонали вперёд. Есть взятие на проходе.</li>
+        <li>Дойдя до последней линии, пешка превращается в ферзя, ладью, слона, коня или верблюда на ваш выбор.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Конец партии</h2>
+      <ul>
+        <li>Мат: победа. Пат: ничья.</li>
+        <li>Ничья при трёх одинаковых позициях, при 50 ходах без взятий и пешечных ходов, и когда материала не хватает: король против короля, король с одним конём, слоном или верблюдом против короля.</li>
+        <li>Про последний пункт: я перебрал на компьютере все расстановки «король и верблюд против короля» на досках 8×8, 10×10 и 12×12, и ни в одной нет мата. С конём и слоном то же самое. Для ладьи на 12×12 такие позиции есть, их 520.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Нотация</h2>
+      <div class="card tblwrap"><table>
+        <tr><th>Фигура</th><th>Русская</th><th>Английская</th></tr>
+        <tr><td>Ладья</td><td class="mono">Л</td><td class="mono">R</td></tr>
+        <tr><td>Конь</td><td class="mono">К</td><td class="mono">N</td></tr>
+        <tr><td>Верблюд</td><td class="mono">В</td><td class="mono">C</td></tr>
+        <tr><td>Слон</td><td class="mono">С</td><td class="mono">B</td></tr>
+        <tr><td>Ферзь</td><td class="mono">Ф</td><td class="mono">Q</td></tr>
+        <tr><td>Король</td><td class="mono">Кр</td><td class="mono">K</td></tr>
+        <tr><td>Пешка</td><td colspan="2">без буквы, как обычно</td></tr>
+      </table></div>
+      <p class="cap2">Вертикали a–l, горизонтали 1–12. Взятие: <span class="mono">x</span>, шах: <span class="mono">+</span>, мат: <span class="mono">#</span>. Если два одинаковых верблюда могут пойти на одно поле, добавляется буква вертикали, например <span class="mono">Вcxe5</span>.</p>
+    </div>
+
+    <div>
+      <h2>Ценность фигур</h2>
+      <div class="stat" id="vals"></div>
+      <p class="cap2" style="margin-top:8px">Это рабочие оценки, которыми пользуется бот. Они не проверены игрой людей, так что считай их стартовой точкой.</p>
+    </div>
+
+    <div>
+      <h2>Советы</h2>
+      <ul>
+        <li>Перед каждым ходом смотри, куда может прыгнуть верблюд соперника: он бьёт через пешки, и вилки у него дальние.</li>
+        <li>У каждой стороны по одному верблюду на каждый цвет полей. Потеряв одного, ты теряешь контроль над своим цветом, так что меняй верблюдов осторожно.</li>
+        <li>По рабочим оценкам верблюд стоит чуть дороже коня и чуть дешевле слона.</li>
+        <li>В эндшпиле король и верблюд против короля не выигрывают, так что не разменивай последнюю фигуру, если нужна победа.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>Проверка баланса</h2>
+      <p>Чтобы понять, не ломает ли верблюд игру, я прогнал два теста собственным движком. Движок слабее сильного игрока, поэтому результат говорит, есть ли грубые перекосы, а не что игра идеально сбалансирована.</p>
+      <div class="card tblwrap">
+        <table>
+          <tr><th>Доска</th><th>Пар ходов</th><th>Ответ теряет материал</th></tr>
+          <tr><td>8×8 (классика)</td><td>400</td><td>0</td></tr>
+          <tr><td>10×10 (верблюды в углах)</td><td>676</td><td>40 (5,9%)</td></tr>
+          <tr><td>12×12 (Караван)</td><td>1296</td><td>4 (0,3%)</td></tr>
+        </table>
+      </div>
+      <p class="cap2">В таблице пара означает «первый ход белых и ответ чёрных». Для каждого первого хода белых перебраны все ответы чёрных, дальше шесть полуходов поиска. Считались ответы, после которых белые выигрывают не меньше 1,5 пешки. На 10×10 почти вся «ловушка» — первый ход верблюдом на b4 или i4: 20 ответов из 26 после него проигрывают материал. На 12×12 такого хода нет, редкие случаи связаны с ходами пешки g.</p>
+      <div class="card tblwrap" style="margin-top:12px">
+        <table id="spt">
+          <tr><th>Доска</th><th>Партий</th><th>Белые</th><th>Ничьи</th><th>Чёрные</th></tr>
+          /*SPROWS*/
+        </table>
+      </div>
+      <p class="cap2">Бот играл сам с собой на глубину 5 полуходов с небольшим случайным разбросом оценок, партии до 220 полуходов, затяжные партии засчитывались по материалу (перевес от 4 пешек). Результаты на всех трёх досках близки к ровным и укладываются в погрешность: на таком числе партий разницу в несколько процентов не отличить от случайности. На 12×12 только 9 партий из 60 закончились матом: доска большая, а бот слабый, поэтому остальные ушли в ничью или были засчитаны по материалу.</p>
+    </div>
+  </section>
+</div>
+
+<script id="engsrc">
+/*ENGINE*/
+</script>
+<script>
+(function(){
+'use strict';
+var E=CamelEngine, Position=E.Position, Searcher=E.Searcher;
+var TL={1:'p',2:'n',3:'b',4:'r',5:'q',6:'k',7:'c'};
+var COL={w:{f:'#F9F7F2',s:'#3F3C38',d:'#3F3C38'},b:{f:'#4E4B47',s:'#23211F',d:'#9C978F'}};
+var BASE='<rect x="10" y="34.5" width="25" height="5.5" rx="2.75"/>';
+var PS={
+p:function(c){return '<g>'+BASE+'<path d="M15.5 34.5Q16.5 25.5 22.5 22.5Q28.5 25.5 29.5 34.5Z"/><ellipse cx="22.5" cy="21.5" rx="6.5" ry="2.2"/><circle cx="22.5" cy="14" r="6"/></g>'},
+r:function(c){return '<g>'+BASE+'<path d="M14.5 34.5L15.5 17H29.5L30.5 34.5Z"/><path d="M12 8.5H17V11.5H20.5V8.5H24.5V11.5H28V8.5H33V15.5Q33 17 31.5 17H13.5Q12 17 12 15.5Z"/><path d="M16 27H29" fill="none" stroke="'+COL[c].d+'" stroke-width="1.2" stroke-linecap="round"/></g>'},
+n:function(c){return '<g>'+BASE+'<path d="M14 34.5Q13.5 29 16.5 25.5Q12 23.5 11.5 20Q11 17.5 13.5 15.5L20 10.5L20.5 6.5L24 9.5Q32 11 32.5 22Q33 29 31 34.5Z"/><circle cx="18.5" cy="15.5" r="1.4" fill="'+COL[c].d+'" stroke="none"/><path d="M25 12.5Q29.5 16 29.5 24" fill="none" stroke="'+COL[c].d+'" stroke-width="1.2" stroke-linecap="round"/></g>'},
+b:function(c){return '<g>'+BASE+'<path d="M15 34.5Q14.5 23 22.5 13.5Q30.5 23 30 34.5Z"/><ellipse cx="22.5" cy="30" rx="8" ry="2"/><circle cx="22.5" cy="9.5" r="3"/><path d="M25.5 19.5L21.5 24.5" fill="none" stroke="'+COL[c].d+'" stroke-width="1.4" stroke-linecap="round"/></g>'},
+q:function(c){return '<g>'+BASE+'<path d="M14.5 34.5L12 15.5L18 23.5L22.5 12.5L27 23.5L33 15.5L30.5 34.5Z" stroke-linejoin="round"/><ellipse cx="22.5" cy="29.5" rx="8.5" ry="2.2"/><circle cx="12" cy="13.5" r="2.4"/><circle cx="22.5" cy="10" r="2.4"/><circle cx="33" cy="13.5" r="2.4"/></g>'},
+k:function(c){return '<g>'+BASE+'<path d="M14.5 34.5Q12.5 23 17.5 19H27.5Q32.5 23 30.5 34.5Z"/><ellipse cx="22.5" cy="29.5" rx="8.5" ry="2.2"/><path d="M21 4.5H24V8.5H27.5V11.5H24V18H21V11.5H17.5V8.5H21Z" stroke-linejoin="round"/></g>'},
+c:function(c){return '<g>'+BASE+'<path d="M8.5 34.5V26Q8.5 20 14.5 18.5Q17.5 10 21.5 16Q23.5 19 27 19L30 12Q31 9 34 9L37.5 10V12.5L34.5 13.5L33.5 23V34.5H31V27H25V34.5H22.5V27H13V34.5Z" stroke-linejoin="round"/><circle cx="33.2" cy="11" r="0.9" fill="'+COL[c].d+'" stroke="none"/></g>'}
+};
+var PSTYLE='neo';
+var STY={
+  neo:{w:{f:'#F9F7F2',s:'#3F3C38',d:'#3F3C38'},b:{f:'#4E4B47',s:'#23211F',d:'#9C978F'},sw:1.5},
+  bold:{w:{f:'#FFFFFF',s:'#000000',d:'#000000'},b:{f:'#161616',s:'#F2F2F2',d:'#FFFFFF'},sw:2.2},
+  flat:{w:{f:'#F4EAD3',s:'#8A7A5A',d:'#8A7A5A'},b:{f:'#2F2D2B',s:'#2F2D2B',d:'#8D8A85'},sw:.8}
+};
+var LET={ru:{p:'п',n:'К',b:'С',r:'Л',q:'Ф',k:'Кр',c:'В'},en:{p:'P',n:'N',b:'B',r:'R',q:'Q',k:'K',c:'C'}};
+function svg(t,c){
+  if(PSTYLE==='letters'){
+    var L=LET[S.lang][t],w=c==='w';
+    return '<svg viewBox="0 0 45 45" aria-hidden="true"><circle cx="22.5" cy="22.5" r="18.5" fill="'+(w?'#FBFAF6':'#2D2B29')+'" stroke="'+(w?'#3F3C38':'#F2F0EA')+'" stroke-width="2"/><text x="22.5" y="22.5" dy=".36em" text-anchor="middle" font-family="Onest,system-ui,sans-serif" font-weight="700" font-size="'+(L.length>1?17:21)+'" fill="'+(w?'#2D2B29':'#FBFAF6')+'">'+L+'</text></svg>';
+  }
+  var st=STY[PSTYLE]||STY.neo;COL=st;
+  return '<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="'+st[c].f+'" stroke="'+st[c].s+'" stroke-width="'+st.sw+'">'+PS[t](c)+'</g></svg>';
+}
+var SQL='#EBECD0', SQD='#739552';
+var BOARDS={green:['Зелёная','#EBECD0','#739552'],wood:['Дерево','#F0D9B5','#B58863'],blue:['Синяя','#DEE3E6','#7C98AB'],slate:['Графит','#D5D9DF','#5E6978']};
+var BOARDK='green';
+var PN={1:'пешка',2:'конь',3:'слон',4:'ладья',5:'ферзь',6:'король',7:'верблюд'};
+var FILES='abcdefghijkl';
+var LEVELS=[
+  {name:'Наихудший',mode:'worst',d:2,t:100,noise:0},
+  {name:'Новичок', d:1, t:200,  noise:150},
+  {name:'Любитель', d:4, t:700,  noise:12},
+  {name:'Клубный игрок', d:14,t:2200, noise:0},
+  {name:'Гроссмейстер',  d:24,t:5000, noise:0},
+  {name:'Таль',    mode:'tal',d:24,t:5000,noise:0}
+];
+function lvlItems(){var o=STORY?[0,1,2,3,5,4]:[1,2,3,5,4];return o.map(function(i){return [i,LEVELS[i].name]})}
+
+var S={evb:true,labPref:'auto',startCnt:null,vk:'12',mode:'bot',human:1,level:2,level2:2,char:'',char2:'',coach:'',lang:'ru',flipped:false,paused:false,step:false,startFen:null};
+var pos,srch,sel=null,targets=[],curLegal=[],logRu=[],logEn=[],last=null,over=false,thinking=false,cells=[],stInfo=null,promoMoves=null;
+var $=function(id){return document.getElementById(id)};
+var bd=$('bd'),stEl=$('st'),logEl=$('log'),promoEl=$('promo');
+
+function seg(id,items,get,set){
+  var el=$(id);el.innerHTML='';
+  items.forEach(function(it){
+    var b=document.createElement('button');b.type='button';b.textContent=it[1];
+    b.setAttribute('aria-pressed',String(get()===it[0]));
+    b.onclick=function(){set(it[0]);buildControls()};
+    el.appendChild(b);
+  });
+}
+function buildControls(){
+  seg('s-size',[['12','12×12'],['10','10×10'],['8','8×8']],function(){return S.vk},function(v){S.vk=v;newGame()});
+  seg('s-mode',[['bot','Бот'],['two','Вдвоём'],['bb','Бот vs бот'],['net','По сети']],function(){return S.mode},function(v){S.mode=v;newGame()});
+  seg('s-side',[[1,'Белыми'],[-1,'Чёрными']],function(){return S.human},function(v){S.human=v;newGame()});
+  seg('s-level',lvlItems(),function(){return S.level},function(v){S.level=v});
+  seg('s-level2',lvlItems(),function(){return S.level2},function(v){S.level2=v});
+  var CHS=[['','Обычный'],['levi','Крипи Леви'],['vitti','Витти Элиен'],['fischer','Бобби Фишер'],['mittens','Миттенс'],['martin','Мартин']];
+  seg('s-char',CHS,function(){return S.char},function(v){S.char=v;newGame()});
+  seg('s-char2',CHS,function(){return S.char2},function(v){S.char2=v;newGame()});
+  seg('s-coach',[['','Без тренера'],['calm','Тренер']].concat(STORY?[['mittens','Миттенс'],['levi','Леви'],['fischer','Фишер']]:[]),function(){return S.coach},function(v){S.coach=v;newGame()});
+  seg('s-safe',[[false,'Выкл'],[true,'Вкл']],function(){return STORY},function(v){STORY=v;if(!v){S.char='';S.char2='';if(S.coach&&S.coach!=='calm')S.coach='calm';if(S.level===0)S.level=2;if(S.level2===0)S.level2=2}saveCh();newGame()});
+  $('c-coach').hidden=S.mode!=='bot';buildCurses();
+  $('l-char').textContent=S.mode==='bb'?'Персонаж белых':'Персонаж бота';
+  $('c-char').hidden=!STORY||S.mode==='two'||S.mode==='net';$('c-char2').hidden=!STORY||S.mode!=='bb';$('story-box').hidden=!STORY;
+  $('l-level').textContent=S.mode==='bb'?'Уровень белых':'Уровень бота';
+  seg('s-board',Object.keys(BOARDS).map(function(k){return [k,BOARDS[k][0]]}),function(){return BOARDK},function(v){setLook(v,PSTYLE)});
+  seg('s-pieces',[['neo','Нео'],['bold','Контраст'],['flat','Плоские'],['letters','Буквы']],function(){return PSTYLE},function(v){setLook(BOARDK,v)});
+  seg('s-evb',[[true,'Вкл'],[false,'Выкл']],function(){return S.evb},function(v){S.evb=v;saveJudge();render();pump()});
+  seg('s-lab',[['auto','Авто'],['on','Вкл'],['off','Выкл']],function(){return S.labPref},function(v){S.labPref=v;saveJudge();renderLog();render();pump()});
+  seg('s-lang',[['ru','Рус'],['en','Eng']],function(){return S.lang},function(v){S.lang=v;renderLog();if(ocells.length)renderOpen();if(PSTYLE==='letters')applyLook()});
+  $('c-side').hidden=S.mode!=='bot'||!!B;$('c-level').hidden=S.mode==='two'||S.mode==='net'||!!(STORY&&S.char);$('c-level2').hidden=S.mode!=='bb'||!!(STORY&&S.char2);
+  ['e-c-m','e-c-l','e-c-f'].forEach(function(id){var e=$(id);if(e)e.hidden=!STORY});
+}
+
+function buildBoard(){
+  var n=pos.n;bd.innerHTML='';cells=[];
+  bd.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+  for(var i=0;i<n*n;i++){
+    var d=document.createElement('button');d.type='button';d.className='sq';
+    var p=document.createElement('div');p.className='pc';d.appendChild(p);
+    (function(k){d.onclick=function(){onSquare(k)}})(i);
+    bd.appendChild(d);cells.push(d);
+  }
+}
+function dispToSq(i){ // display index -> board square
+  var n=pos.n,r=(i/n)|0,c=i%n;
+  return S.flipped?(n-1-r)*n+(n-1-c):i;
+}
+function render(){
+  var n=pos.n,kingSq=pos.inCheck()?pos.ksq[pos.turn===1?0:1]:-1;
+  for(var i=0;i<n*n;i++){
+    var s=dispToSq(i),r=(s/n)|0,c=s%n,d=cells[i],pc=d.firstChild,p=pos.b[s];
+    d.className='sq';
+    d.style.background=((r+c)%2)?SQD:SQL;
+    pc.innerHTML=p?svg(TL[Math.abs(p)],p>0?'w':'b'):'';
+    var drow=(i/n)|0,dcol=i%n;
+    // coordinate labels
+    var old=d.querySelectorAll('.lb,.bdg');for(var q=0;q<old.length;q++)d.removeChild(old[q]);
+    var dark=((r+c)%2)===1,lc=dark?SQL:SQD;
+    if(dcol===0){var l=document.createElement('span');l.className='lb';l.style.cssText='left:2px;top:2px;color:'+lc;l.textContent=n-r;d.appendChild(l)}
+    if(drow===n-1){var l2=document.createElement('span');l2.className='lb';l2.style.cssText='right:2px;bottom:1px;color:'+lc;l2.textContent=FILES[c];d.appendChild(l2)}
+    if(last&&(s===last[0]||s===last[1]))d.classList.add('lst');
+    if(sel===s)d.classList.add('sel');
+    if(hintMv&&(s===(hintMv&255)||s===((hintMv>>8)&255)))d.classList.add('hnt');
+    if(s===kingSq)d.classList.add('chk');
+    if(targets.indexOf(s)>=0)d.classList.add(p?'cap':'dot');
+    var name=FILES[c]+(n-r)+(p?' '+(p>0?'белая':'чёрная')+' '+PN[Math.abs(p)]:'');
+    d.setAttribute('aria-label',name);
+  }
+  renderStatus();
+  renderGameUI();
+  setArrows($('arr'),n,S.flipped,hintMv?[[hintMv&255,(hintMv>>8)&255,'#FFB020']]:[]);
+  $('b-undo').disabled=thinking||pos.hist.length===0;
+  $('b-pause').hidden=$('b-step').hidden=S.mode!=='bb';$('b-hint').hidden=S.mode==='bb';
+  $('b-pause').textContent=S.paused?'Продолжить':'Пауза';
+  $('b-step').disabled=!S.paused||thinking||over;
+  $('b-hint').disabled=thinking||over||(S.mode==='bot'&&pos.turn!==S.human);
+  $('b-ana').disabled=thinking||pos.hist.length===0;
+  netUI();
+}
+function renderStatus(){
+  var t='',cls='status';
+  if(over){
+    cls+=' over';
+    var k=stInfo.kind;
+    if(k==='mate'){var w=stInfo.winner===1?'белых':'чёрных';t='Мат. Победа '+w;if(S.mode==='bot'||S.mode==='net')t+=stInfo.winner===S.human?' — вы выиграли!':(S.mode==='bot'?' — выиграл бот':' — вы проиграли')}
+    else if(k==='resign'){t='Сдача. Победа '+(stInfo.winner===1?'белых':'чёрных')+(S.mode==='net'?(stInfo.winner===S.human?' — вы выиграли!':' — вы проиграли'):'')}
+    else if(k==='boss')t='Леви и Миттенс исчезли. Вы победили!';
+    else if(k==='stalemate')t='Пат — ничья';
+    else if(k==='repetition')t='Ничья: три одинаковые позиции';
+    else if(k==='fifty')t='Ничья: 50 ходов без взятий и пешечных ходов';
+    else t='Ничья: материала не хватает для мата';
+  } else if(thinking){t=S.mode==='bb'?'Думают '+(pos.turn===1?'белые':'чёрные')+'…':'Бот думает…'}
+  else{
+    var white=pos.turn===1;
+    if(S.mode==='bb')t='Бот против бота · ход '+(white?'белых':'чёрных')+(S.paused?' · пауза':'');
+    else if(S.mode==='bot')t=pos.turn===S.human?'Ваш ход':'Ход бота';
+    else if(S.mode==='net')t=!NET.ready?'Нет соединения':(pos.turn===S.human?'Ваш ход':'Ход соперника');
+    else t='Ход '+(white?'белых':'чёрных');
+    if(pos.inCheck())t+=' · шах!';
+    if(B)t+=' · Босс: пережито '+Math.min(B.count,2*bossN())+' ходов из '+(B.phase===1?bossN():2*bossN())+(B.phase===1?' (до ухода Миттенса)':' (до ухода Леви)');
+  }
+  stEl.className=cls;stEl.textContent=t;
+}
+function renderLog(){
+  var arr=S.lang==='ru'?logRu:logEn,h='',la=labelsActive();
+  for(var i=0;i<arr.length;i++){
+    if(i%2===0)h+='<span class="n">'+(i/2+1)+'.</span> ';
+    var lb=la&&G.lab[i]?G.lab[i]:null;
+    h+='<span class="m'+(i===arr.length-1?' cur':'')+'">'+arr[i]+(lb?'<i class="sym" title="'+LAB[lb.k].n+'" style="background:'+LAB[lb.k].c+'">'+LAB[lb.k].s+'</i>':'')+'</span> ';
+  }
+  logEl.innerHTML=h||'<span class="n">Ходов пока нет</span>';
+  logEl.scrollTop=logEl.scrollHeight;
+}
+function refreshState(){
+  var st=pos.status();stInfo=st;over=st.over;curLegal=over?[]:st.legal;
+}
+function findCoord(q,c){var L=q.legal();for(var j=0;j<L.length;j++)if(q.coord(L[j])===c)return L[j];return 0}
+function newGame(pre,fen){
+  REPO=false;G.need=false;
+  var keepCh=NGKEEP;NGKEEP=false;if(!keepCh)chReset();
+  botTok++;
+  pos=new Position(S.vk);
+  S.startFen=fen||null;S.paused=false;S.step=false;
+  G.ver++;G.res=[];G.lab=[];G.lastEv=null;coordLog=[];G.busy=false;
+  if(fen)pos.setFEN(fen);
+  S.startCnt=fen?null:countPieces(pos);
+  srch=new Searcher(pos,{ttBits:19});
+  hintMv=null;sel=null;targets=[];logRu=[];logEn=[];last=null;thinking=false;promoMoves=null;promoEl.hidden=true;
+  S.flipped=((S.mode==='bot'||S.mode==='net')&&S.human===-1);
+  if(S.mode!=='net'&&NET.pc)netClose();
+  if(pre&&pre.length){
+    pre.forEach(function(c){var m=findCoord(pos,c);if(!m)return;coordLog.push(c);logRu.push(pos.san(m,'ru'));logEn.push(pos.san(m,'en'));pos.play(m);last=[m&255,(m>>8)&255]});
+  }
+  buildBoard();refreshState();render();renderLog();
+  if(!keepCh)chStart();
+  maybeBot();pump();
+}
+function movesFrom(s){return curLegal.filter(function(m){return (m&255)===s})}
+function onSquare(i){
+  if(over||thinking||promoMoves||LOCK)return;
+  if(S.mode==='bb')return;
+  if(S.mode==='bot'&&pos.turn!==S.human)return;
+  if(S.mode==='net'&&(!NET.ready||pos.turn!==S.human))return;
+  var s=dispToSq(i);
+  if(sel!==null&&targets.indexOf(s)>=0){
+    var ms=movesFrom(sel).filter(function(m){return ((m>>8)&255)===s});
+    if(ms.length===1){doMove(ms[0]);return}
+    if(ms.length>1){showPromo(ms);return}
+  }
+  var p=pos.b[s];
+  if(p*pos.turn>0){sel=s;targets=movesFrom(s).map(function(m){return (m>>8)&255})}
+  else{sel=null;targets=[]}
+  render();
+}
+function showPromo(ms){
+  promoMoves=ms;promoEl.innerHTML='';
+  var side=pos.turn===1?'w':'b';
+  ms.forEach(function(m){
+    var t=(m>>16)&15,b=document.createElement('button');b.type='button';
+    b.innerHTML=svg(TL[t],side);b.setAttribute('aria-label','Превратить в '+PN[t]);
+    b.onclick=function(){promoMoves=null;promoEl.hidden=true;doMove(m)};
+    promoEl.appendChild(b);
+  });
+  var lab=document.createElement('span');lab.className='note';lab.textContent='Выберите фигуру';
+  promoEl.insertBefore(lab,promoEl.firstChild);
+  promoEl.hidden=false;
+}
+function doMove(m){
+  hintMv=null;
+  var _fr=m&255,_to=(m>>8)&255,_rect=null;
+  try{_rect=cells[dIdx(_fr,pos.n,S.flipped)].getBoundingClientRect()}catch(e){}
+  var _cap=pos.b[_to]!==0,_mover=pos.turn,_ck=botKey(pos.turn),_mb=matBal(pos);
+  logRu.push(pos.san(m,'ru'));logEn.push(pos.san(m,'en'));coordLog.push(pos.coord(m));
+  var _n=pos.hist.length;
+  pos.play(m);
+  if(S.mode==='net'&&_mover===S.human)netSend({t:'move',c:coordLog[coordLog.length-1],n:_n});
+  last=[m&255,(m>>8)&255];sel=null;targets=[];
+  refreshState();if(over){REPO=true;G.need=true}render();renderLog();
+  animateMove(_fr,_to,_rect);
+  if(chAfter(m,_cap,_mover,_ck,_mb))return;
+  if(S.mode==='bb'&&S.step){S.step=false;S.paused=true;render()}
+  maybeBot();pump();
+}
+/*NET*/
+/*REPORT*/
+/*CHARS*/
+var botTok=0;
+function botToMove(){return !over&&!INTRO&&((S.mode==='bot'&&pos.turn!==S.human)||(S.mode==='bb'&&!S.paused))}
+function maybeBot(){
+  if(!botToMove())return;
+  var tok=++botTok,t0=Date.now();
+  thinking=true;render();
+  var ck=botKey(pos.turn);
+  if(fischerDue(ck)){if(doShuffle()){thinking=true;render();return}}
+  if(ck==='paladin'){var bn=paladinBurn();if(bn){thinking=true;render();doBurn(bn);return}}
+  var L=chLevel(pos.turn);
+  engineAsk({vk:S.vk,fen:S.startFen,hist:pos.hist.slice(),t:L.t,d:L.d,noise:L.noise,mode:L.mode||'',seed:(Math.random()*1e9)|0}).then(function(r){
+    if(tok!==botTok)return;
+    var wait=S.mode==='bb'?Math.max(0,480-(Date.now()-t0)):0;
+    var waited=0;
+    function go(){
+      if(tok!==botTok)return;
+      if(S.mode==='bb'&&!S.paused&&judgeActive()&&!G.res[pos.hist.length]&&waited<5000){waited+=150;setTimeout(go,150);return}
+      thinking=false;
+      if(S.mode==='bb'&&S.paused){render();return}
+      var mv=chPick(ck,r);
+      if(mv)doMove(mv);else render();
+    }
+    setTimeout(go,wait);
+  });
+}
+function undo(){
+  hintMv=null;
+  if(thinking||!pos.hist.length)return;
+  botTok++;
+  if(S.mode==='bb'){S.paused=true}
+  G.ver++;
+  do{pos.undo();logRu.pop();logEn.pop();coordLog.pop()}while(S.mode==='bot'&&pos.hist.length&&pos.turn!==S.human);
+  var h=pos.hist;last=h.length?[h[h.length-1]&255,(h[h.length-1]>>8)&255]:null;
+  sel=null;targets=[];promoMoves=null;promoEl.hidden=true;
+  G.res.length=Math.min(G.res.length,pos.hist.length+1);G.lab.length=Math.min(G.lab.length,pos.hist.length);G.busy=false;
+  refreshState();render();renderLog();
+  maybeBot();pump();
+}
+$('b-new').onclick=function(){if(S.mode==='net'&&NET.ready)netNew();else newGame()};
+$('b-resign').onclick=function(){if(S.mode==='net'&&NET.ready&&!over){netSend({t:'resign'});netResign(S.human)}};
+$('n-host').onclick=netHost;$('n-join').onclick=netJoin;$('n-go').onclick=netGo;$('n-close').onclick=function(){netClose();netNote('');render()};
+$('n-c1').onclick=function(){var e=$('n-t1');e.select();try{navigator.clipboard.writeText(e.value).then(function(){netNote('Код скопирован.')},function(){netNote('Выделите код и скопируйте вручную.')})}catch(x){netNote('Выделите код и скопируйте вручную.')}};
+$('b-rep').onclick=function(){REPO=!REPO;if(REPO){G.need=true;pump()}render()};
+$('b-uncurse').onclick=function(){CURSE={};saveCh();buildCurses();$('curse-info').textContent='Все проклятия сняты.'};
+$('b-pause').onclick=function(){S.paused=!S.paused;if(S.paused){render()}else maybeBot();render()};
+$('b-step').onclick=function(){if(!S.paused||thinking||over)return;S.step=true;S.paused=false;maybeBot()};
+$('b-undo').onclick=undo;
+$('b-flip').onclick=function(){S.flipped=!S.flipped;render()};
+
+// ---- tabs ------------------------------------------------------------------
+function showTab(name){
+  ['play','learn','open','edit','ana','strat','rules'].forEach(function(t){
+    $(t).hidden=(t!==name);
+    $('tab-'+t).setAttribute('aria-selected',String(t===name));
+  });
+}
+function fromHash(){var h=location.hash.replace('#','');if(h==='school'){LS.c='school';lsList();h='learn'}showTab(h==='rules'||h==='open'||h==='strat'||h==='ana'||h==='edit'||h==='learn'?h:'play')}
+$('tab-play').onclick=function(){location.hash='play'};
+$('tab-open').onclick=function(){location.hash='open'};
+$('tab-learn').onclick=function(){location.hash='learn'};
+$('tab-edit').onclick=function(){location.hash='edit'};
+$('tab-ana').onclick=function(){location.hash='ana'};
+$('tab-strat').onclick=function(){location.hash='strat'};
+$('tab-rules').onclick=function(){location.hash='rules'};
+window.addEventListener('hashchange',fromHash);
+
+// ---- openings ---------------------------------------------------------------
+var OPEN={
+  line:'e2e4 b12c10 b1c3 h12i10 k1j3 e12d10 h1g3 k12j10 j1i4 j12k9 h2h3 h11h10 i1h2 i12h11 g1i1 g12i12'.split(' '),
+  notes:[
+    'Пешка занимает центр и открывает дорогу ферзю f1 и слону d1.',
+    'Первый из четырёх коней. Вместе с остальными он займёт поля перед пешками c, d, i и j.',
+    'Конь c3 стоит на длинной диагонали a1–l12 и закрывает её: иначе слон соперника берёт пешку b2 и бьёт ладью. Он же защищает пешку e4.',
+    'Конь i10 защищает пешку k11, которая на длинной диагонали стоит без защиты.',
+    'Конь j3 закрывает диагональ e8–k2. Без него слон чёрных с i12 берёт пешку k2 и бьёт ладью l1.',
+    'Конь d10 защищает пешку b11 от ферзя и слона.',
+    'Конь g3 поддерживает пешку e4 и готовит верблюду поле i4.',
+    'Четвёртый конь закрывает диагональ к пешке k11. Теперь у чёрных все четыре коня в игре.',
+    'Верблюд прыгает на i4 через пешки. Его защищает конь g3, а поле j1 освобождается для рокировки.',
+    'Верблюд чёрных прыгает на k9 и освобождает поле j12 для рокировки.',
+    'Пешка h3 открывает слону i1 путь на h2.',
+    'То же самое у чёрных: пешка h10 открывает дорогу слону i12.',
+    'Слон уходит на h2. Между королём и ладьёй l1 остаются свободными все поля.',
+    'Слон чёрных уходит на h11, путь к рокировке свободен.',
+    'Короткая рокировка: король g1 идёт на i1, ладья l1 встаёт на h1.',
+    'Чёрные отвечают тем же: король на i12, ладья на h12. Позиция примерно равная, у белых около +0,2 пешки по оценке движка.'
+  ],
+  items:[
+    {id:'ca',side:1,name:'Канадская партия',tag:'за белых',
+     idea:'Белые берут центр пешкой e4, выводят коней на c3, j3 и g3 и только потом прыгают верблюдом на i4. Затем открывают слона, рокируются на короткую сторону.',
+     points:['Кони c3 и j3 закрывают длинные диагонали, на которых стоят пешки b2 и k2.','Верблюд на i4 защищён конём g3. Без такой поддержки ферзь или слон соперника берут его по открытой линии.','К рокировке нужно убрать четыре фигуры с поля h1–k1: коня h1, слона, верблюда и коня k1. Здесь это Кg3, Сh2, Вi4 и Кj3.'],
+     check:'Проверено движком: против всех 35 ответов чёрных на 1.e4 белые по этому плану доходят до рокировки, не теряя материал (оценка на 7 полуходов от −0,13 до +0,20 пешки).',
+     traps:['1.e4 e10 2.h3 Сh8 3.Вi4? Сxb2 — слон берёт b2 и бьёт ладью a1. Нужно было сначала сыграть Кc3.','1.e4 h10 2.Кc3 Се8 3.Кg3? Сxk2 — слон берёт k2 и бьёт ладью l1. Правильно 3.Кj3.']},
+    {id:'sw',side:-1,name:'Шведская защита',tag:'за чёрных',
+     idea:'Чёрные не спешат с пешками и выводят все четыре коня на c10, d10, i10 и j10. Затем верблюд на k9, пешка h10, слон на h11 и короткая рокировка.',
+     points:['Кони d10 и i10 защищают слабые пешки b11 и k11, кони c10 и j10 мешают диагоналям.','Верблюд идёт на k9, а не на i9: на i9 его может взять слон белых с e5.','К рокировке нужно убрать четыре фигуры с поля h12–k12: коней h12 и k12, верблюда j12 и слона i12.'],
+     check:'Проверено движком: против всех 36 первых ходов белых чёрные доходят до рокировки по этому плану, не теряя материал. Белые получают не больше +0,35 пешки, это примерно право первого хода.',
+     traps:['1.h3 Кc10 2.Се5 Кf10? 3.Сxk11 — слон берёт пешку k11 и бьёт ладью l12. Нужно было 2…Кi10.','1.e3 … Фb5 бьёт пешку b11. Её защищает конь d10, без него пешка теряется.']}
+  ]
+};
+var O={i:0,ply:0},ocells=[],osan={ru:[],en:[]};
+(function precompute(){
+  var q=new Position('12');
+  OPEN.line.forEach(function(c){var m=findCoord(q,c);osan.ru.push(q.san(m,'ru'));osan.en.push(q.san(m,'en'));q.play(m)});
+})();
+function openPos(ply){var q=new Position('12');for(var i=0;i<ply;i++)q.play(findCoord(q,OPEN.line[i]));return q}
+function buildOpenBoard(){
+  var b=$('obd');b.innerHTML='';ocells=[];
+  for(var i=0;i<144;i++){var d=document.createElement('div');d.className='osq';var p=document.createElement('div');p.className='pc';d.appendChild(p);b.appendChild(d);ocells.push(d)}
+}
+function renderOpen(){
+  var it=OPEN.items[O.i],q=openPos(O.ply),n=12,lastM=O.ply?OPEN.line[O.ply-1]:null,ls=[];
+  if(lastM){var mm=findCoord(openPos(O.ply-1),lastM);ls=[mm&255,(mm>>8)&255]}
+  for(var s=0;s<n*n;s++){
+    var r=(s/n)|0,c=s%n,d=ocells[s],p=q.b[s];
+    d.style.background=ls.indexOf(s)>=0?'var(--hl2)':(((r+c)%2)?SQD:SQL);
+    d.firstChild.innerHTML=p?svg(TL[Math.abs(p)],p>0?'w':'b'):'';
+  }
+  $('o-title').textContent=it.name+' ('+it.tag+')';
+  $('o-idea').textContent=it.idea;
+  $('o-points').innerHTML=it.points.map(function(t){return '<li>'+t+'</li>'}).join('');
+  $('o-check').textContent=it.check;
+  $('o-traps').innerHTML=it.traps.map(function(t){return '<li>'+t+'</li>'}).join('');
+  $('o-play').textContent='Сыграть отсюда '+(it.side===1?'белыми':'чёрными');
+  var note=O.ply?('<b>'+Math.ceil(O.ply/2)+(O.ply%2?'. ':'… ')+osan[S.lang][O.ply-1]+'</b> '+OPEN.notes[O.ply-1]):'Начальная расстановка. Нажимайте «Дальше», чтобы пройти основную линию.';
+  $('o-note').innerHTML=note;
+  var h='';
+  osan[S.lang].forEach(function(m,i){
+    if(i%2===0)h+='<span class="n">'+(i/2+1)+'.</span> ';
+    h+='<button type="button" class="m'+(i===O.ply-1?' cur':'')+'" data-p="'+(i+1)+'" style="border:0;background:none;padding:0 4px;font:inherit;color:inherit">'+m+'</button> ';
+  });
+  $('o-line').innerHTML=h;
+  $('o-prev').disabled=$('o-first').disabled=O.ply===0;
+  $('o-next').disabled=$('o-last').disabled=O.ply===OPEN.line.length;
+}
+function buildOpenControls(){
+  seg('s-open',OPEN.items.map(function(it,i){return [i,it.name]}),function(){return O.i},function(v){O.i=v;buildOpenControls();renderOpen()});
+}
+$('o-first').onclick=function(){O.ply=0;renderOpen()};
+$('o-prev').onclick=function(){if(O.ply)O.ply--;renderOpen()};
+$('o-next').onclick=function(){if(O.ply<OPEN.line.length)O.ply++;renderOpen()};
+$('o-last').onclick=function(){O.ply=OPEN.line.length;renderOpen()};
+$('o-line').onclick=function(e){var b=e.target.closest('button[data-p]');if(b){O.ply=parseInt(b.getAttribute('data-p'),10);renderOpen()}};
+$('o-play').onclick=function(){
+  S.vk='12';S.mode='bot';S.human=OPEN.items[O.i].side;
+  buildControls();newGame(OPEN.line);location.hash='play';
+};
+
+// ---- engine in a worker (falls back to the main thread) ----------------------
+function runReq(E,st,d){
+  if(!st.P||st.P.vk!==d.vk){st.P=new E.Position(d.vk);st.S=new E.Searcher(st.P,{ttBits:20})}
+  var P=st.P;
+  if(d.fen)P.setFEN(d.fen);else P.reset();
+  for(var i=0;i<d.hist.length;i++)P.play(d.hist[i]);
+  if(d.mode==='worst'){
+    var L0=P.legal(),wb=0,ws=1e9;
+    for(var wi=0;wi<L0.length;wi++){
+      var wm=L0[wi];P.make(wm);var wsc,w2=P.status();
+      if(w2.over)wsc=w2.kind==='mate'?30000:0;
+      else{var wr=st.S.think({timeMs:20,maxDepth:2,noise:0,seed:0,full:true});wsc=wr?-wr.score:0}
+      P.unmake();wsc+=Math.random()*6;
+      if(wsc<ws){ws=wsc;wb=wm}
+    }
+    return {id:d.id,move:wb,score:ws,depth:2};
+  }
+  if(d.mode==='tal'){
+    var li=st.S.multi({timeMs:d.t,maxDepth:d.d},4);
+    if(!li.length)return {id:d.id,move:0};
+    var b0=li[0].score,pick=li[0],bv=-1e9,me=P.turn;
+    var mat=function(){var s=0;for(var i=0;i<P.b.length;i++){var v=P.b[i];if(v)s+=(v>0?1:-1)*E.VAL[Math.abs(v)]}return s*me};
+    if(b0<E.MATE_BOUND){
+      var m0=mat();
+      li.forEach(function(c){
+        if(c.score<b0-60)return;
+        var made=0,mn=m0;
+        P.make(c.move);made++;mn=Math.min(mn,mat());
+        for(var i=1;i<c.pv.length&&i<6;i++){
+          var cm=P.legal().filter(function(x){return P.coord(x)===c.pv[i][2]})[0];
+          if(!cm)break;P.make(cm);made++;mn=Math.min(mn,mat());
+        }
+        for(var j=0;j<made;j++)P.unmake();
+        var dip=m0-mn,pm=(c.move>>16)&15,bonus=0;
+        if(dip>=300&&dip<1300)bonus+=3+dip/150;
+        if(pm&&pm!==5)bonus+=4;
+        var v=(c.score-b0)/20+bonus;
+        if(v>bv){bv=v;pick=c}
+      });
+    }
+    return {id:d.id,move:pick.move,score:pick.score,depth:pick.depth};
+  }
+  if(d.k>1)return {id:d.id,list:st.S.multi({timeMs:d.t,maxDepth:d.d,noise:0,seed:0},d.k)};
+  var r=st.S.think({timeMs:d.t,maxDepth:d.d,noise:d.noise||0,seed:d.seed||0});
+  if(!r)return {id:d.id,move:0};
+  return {id:d.id,move:r.move,score:r.score,depth:r.depth,pv:d.pv?st.S.pvSan(r.move,10):null};
+}
+var W=null,Wid=0,Wpend={},FB={P:null,S:null};
+function getWorker(){
+  if(W!==null)return W;
+  try{
+    var src=document.getElementById('engsrc').textContent+'\n'+runReq.toString()+'\nvar st={P:null,S:null};onmessage=function(e){var r;try{r=runReq(CamelEngine,st,e.data)}catch(x){r={id:e.data.id,err:String(x)}}postMessage(r)};';
+    var url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+    W=new Worker(url);
+    W.onmessage=function(e){var d=e.data,p=Wpend[d.id];if(!p)return;delete Wpend[d.id];
+      if(d.err){p.res(syncAsk(p.req))}else p.res(d)};
+    W.onerror=function(){var ps=Wpend;Wpend={};W=false;Object.keys(ps).forEach(function(k){ps[k].res(syncAsk(ps[k].req))})};
+  }catch(e){W=false}
+  return W;
+}
+function syncAsk(req){
+  var q=Object.assign({},req);q.t=Math.min(q.t,900);q.d=Math.min(q.d,9);
+  try{return runReq(E,FB,q)}catch(e){return {id:req.id,move:0}}
+}
+function engineAsk(req){
+  return new Promise(function(res){
+    var w=getWorker(),id=++Wid;req.id=id;
+    if(!w){setTimeout(function(){res(syncAsk(req))},20);return}
+    Wpend[id]={res:res,req:req};
+    w.postMessage(req);
+  });
+}
+
+// ---- look (board colour, piece style) ----------------------------------------
+function applyLook(){
+  var b=BOARDS[BOARDK]||BOARDS.green;SQL=b[1];SQD=b[2];
+  var r=document.documentElement.style;r.setProperty('--sq-l',SQL);r.setProperty('--sq-d',SQD);
+  if(pos){render()}
+  if(ocells.length)renderOpen();
+  if(A.moves.length&&A.cells.length)renderAna();
+  if(ED.cells.length)edRender();
+  if(typeof LS!=='undefined'&&LS.i>=0)lsRender();
+  buildRules();
+}
+function setLook(bk,ps){
+  BOARDK=bk;PSTYLE=ps;
+  try{localStorage.setItem('caravan-look',bk+'|'+ps)}catch(e){}
+  buildControls();applyLook();
+}
+(function(){try{var v=(localStorage.getItem('caravan-look')||'').split('|');if(BOARDS[v[0]])BOARDK=v[0];if(v[1]==='neo'||v[1]==='bold'||v[1]==='flat'||v[1]==='letters')PSTYLE=v[1]}catch(e){}})();
+(function(){var b=BOARDS[BOARDK];SQL=b[1];SQD=b[2];document.documentElement.style.setProperty('--sq-l',SQL);document.documentElement.style.setProperty('--sq-d',SQD)})();
+
+// ---- arrows, animation, theme ------------------------------------------------
+function dIdx(sq,n,flip){return flip?n*n-1-sq:sq}
+function arrowG(fromSq,toSq,n,flip,color,w){
+  var a=dIdx(fromSq,n,flip),b=dIdx(toSq,n,flip);
+  var x1=a%n+.5,y1=((a/n)|0)+.5,x2=b%n+.5,y2=((b/n)|0)+.5;
+  var dx=x2-x1,dy=y2-y1,L=Math.sqrt(dx*dx+dy*dy);if(!L)return '';
+  var ux=dx/L,uy=dy/L,hl=.5,hw=.34,sw=(w||.17);
+  var sx=x1+ux*.28,sy=y1+uy*.28,ex=x2-ux*.12,ey=y2-uy*.12;
+  var bx=ex-ux*hl,by=ey-uy*hl;
+  var ln='x1="'+sx.toFixed(3)+'" y1="'+sy.toFixed(3)+'" x2="'+bx.toFixed(3)+'" y2="'+by.toFixed(3)+'"';
+  var pts=ex.toFixed(3)+','+ey.toFixed(3)+' '+(bx-uy*hw).toFixed(3)+','+(by+ux*hw).toFixed(3)+' '+(bx+uy*hw).toFixed(3)+','+(by-ux*hw).toFixed(3);
+  return '<g><line '+ln+' stroke="#10130F" stroke-opacity=".75" stroke-width="'+(sw+.1)+'" stroke-linecap="round"/>'+
+    '<polygon points="'+pts+'" fill="#10130F" fill-opacity=".75" stroke="#10130F" stroke-opacity=".75" stroke-width=".1" stroke-linejoin="round"/>'+
+    '<line '+ln+' stroke="'+color+'" stroke-width="'+sw+'" stroke-linecap="round"/>'+
+    '<polygon points="'+pts+'" fill="'+color+'"/></g>';
+}
+function setArrows(svgEl,n,flip,list){
+  svgEl.setAttribute('viewBox','0 0 '+n+' '+n);
+  svgEl.innerHTML=list.map(function(a){return arrowG(a[0],a[1],n,flip,a[2],a[3])}).join('');
+}
+var reduceMotion=function(){try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+function animateMove(fr,to,rectFrom){
+  if(reduceMotion()||!rectFrom)return;
+  var n=pos.n,cell=cells[dIdx(to,n,S.flipped)];if(!cell)return;
+  var pc=cell.firstChild,r2=cell.getBoundingClientRect();
+  var dx=rectFrom.left-r2.left,dy=rectFrom.top-r2.top;
+  if(!dx&&!dy)return;
+  cell.style.overflow='visible';cell.style.zIndex='4';
+  var an=pc.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)'});
+  var fin=function(){cell.style.overflow='';cell.style.zIndex=''};
+  an.onfinish=fin;an.oncancel=fin;
+}
+var THEMES=['auto','light','dark'],THL={auto:'Тема: авто',light:'Тема: светлая',dark:'Тема: тёмная'};
+function applyTheme(t){
+  var r=document.documentElement;
+  if(t==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',t);
+  $('b-theme').textContent=THL[t];
+}
+var themeNow='auto';
+try{var sv=localStorage.getItem('caravan-theme');if(THEMES.indexOf(sv)>=0)themeNow=sv}catch(e){}
+$('b-theme').onclick=function(){
+  themeNow=THEMES[(THEMES.indexOf(themeNow)+1)%3];applyTheme(themeNow);
+  try{localStorage.setItem('caravan-theme',themeNow)}catch(e){}
+};
+applyTheme(themeNow);
+
+// ---- PGN ---------------------------------------------------------------------
+function makePGN(){
+  var d=new Date(),ds=d.getFullYear()+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+('0'+d.getDate()).slice(-2);
+  var res='*';
+  if(over&&stInfo){res=stInfo.kind==='mate'?(stInfo.winner===1?'1-0':'0-1'):'1/2-1/2'}
+  var wn=S.mode==='bot'?(S.human===1?'Игрок':'Бот'):'Белые',bn=S.mode==='bot'?(S.human===-1?'Игрок':'Бот'):'Чёрные';
+  var h='[Event "Караван"]\n[Site "claude.ai"]\n[Date "'+ds+'"]\n[White "'+wn+'"]\n[Black "'+bn+'"]\n[Result "'+res+'"]\n[Variant "Caravan"]\n[BoardSize "'+S.vk+'"]\n'+(S.startFen?'[SetUp "1"]\n[FEN "'+S.startFen+'"]\n':'')+'\n';
+  var mv=[];
+  for(var i=0;i<logEn.length;i++){mv.push((i%2===0?(i/2+1)+'. ':'')+logEn[i])}
+  mv.push(res);
+  var lines=[],cur='';
+  mv.join(' ').split(' ').forEach(function(t){if((cur+' '+t).length>78){lines.push(cur);cur=t}else cur=cur?cur+' '+t:t});
+  if(cur)lines.push(cur);
+  return h+lines.join('\n')+'\n';
+}
+function parsePGN(txt){
+  var vk=null,fen=null,hm,re=/\[(\w+)\s+"([^"]*)"\]/g;
+  while((hm=re.exec(txt))){if(hm[1]==='BoardSize'&&/^(8|10|12)$/.test(hm[2]))vk=hm[2];if(hm[1]==='FEN')fen=hm[2]}
+  var t=txt.replace(/\[[^\]]*\]/g,' ').replace(/\{[^}]*\}/g,' ').replace(/;[^\n]*/g,' ');
+  var prev;do{prev=t;t=t.replace(/\([^()]*\)/g,' ')}while(t!==prev);
+  t=t.replace(/\$\d+/g,' ').replace(/\d+\s*\.(\.\.)?/g,' ').replace(/(1-0|0-1|1\/2-1\/2|\*)/g,' ');
+  var toks=t.split(/\s+/).filter(Boolean);
+  return {vk:vk,fen:fen,toks:toks};
+}
+function normTok(x){
+  x=x.replace(/[+#!?]+$/,'');
+  if(/^[0Oо]-[0Oо](-[0Oо])?$/.test(x))x=x.replace(/[0о]/g,'O');
+  return x.replace(/e\.p\.$/,'');
+}
+function importPGN(){
+  var msg=$('pgn-msg'),pr=parsePGN($('pgn-t').value);
+  if(!pr.toks.length){msg.textContent='В тексте нет ходов.';return}
+  var vk=pr.vk||S.vk,q=new Position(vk),coords=[];
+  if(pr.fen){try{q.setFEN(pr.fen)}catch(e){msg.textContent='Не удалось прочитать FEN.';return}}
+  for(var i=0;i<pr.toks.length;i++){
+    var tk=normTok(pr.toks[i]),L=q.legal(),found=0;
+    for(var j=0;j<L.length&&!found;j++){
+      var m=L[j];
+      if(normTok(q.san(m,'en'))===tk||normTok(q.san(m,'ru'))===tk||q.coord(m)===tk)found=m;
+    }
+    if(!found){msg.textContent='Не удалось прочитать ход '+(Math.floor(i/2)+1)+(i%2?'…':'.')+' «'+pr.toks[i]+'». Проверьте размер доски и нотацию.';return}
+    coords.push(q.coord(found));q.play(found);
+  }
+  S.vk=vk;S.mode='two';S.human=1;buildControls();newGame(coords,pr.fen);
+  msg.textContent='Загружено ходов: '+coords.length+'.';
+  startAnalysis(false);
+}
+$('pgn-cur').onclick=function(){$('pgn-t').value=makePGN();$('pgn-msg').textContent=logEn.length?'':'В игре пока нет ходов.'};
+$('pgn-copy').onclick=function(){
+  var ta=$('pgn-t');if(!ta.value)ta.value=makePGN();
+  var ok=function(){$('pgn-msg').textContent='Скопировано.'},bad=function(){ta.focus();ta.select();$('pgn-msg').textContent='Текст выделен, скопируйте его вручную.'};
+  try{navigator.clipboard.writeText(ta.value).then(ok,bad)}catch(e){bad()}
+};
+$('pgn-load').onclick=importPGN;
+$('b-pgn').onclick=function(){$('pgn-t').value=makePGN();$('pgn-msg').textContent='';location.hash='ana'};
+
+// ---- board editor ------------------------------------------------------------
+var ED={vk:'12',n:12,b:null,tool:'move',turn:1,cK:true,cQ:true,ck:true,cq:true,flip:false,pick:-1,cells:[],lines:null};
+var ORDER=[6,5,4,3,2,7,1];
+function edInit(vk){
+  var q=new Position(vk);ED.vk=vk;ED.n=q.n;ED.b=Int8Array.from(q.b);ED.turn=1;ED.cK=ED.cQ=ED.ck=ED.cq=true;ED.pick=-1;ED.lines=null;
+}
+function edBuildBoard(){
+  var b=$('ebd'),n=ED.n;b.innerHTML='';ED.cells=[];
+  b.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+  for(var i=0;i<n*n;i++){var d=document.createElement('div');d.className='osq';var p=document.createElement('div');p.className='pc';d.appendChild(p);(function(k){d.onclick=function(){edTap(k)}})(i);b.appendChild(d);ED.cells.push(d)}
+}
+function edCastleOk(){ // which rights make sense with the pieces now on the board
+  var V=E.VARIANTS[ED.vk],n=ED.n,b=ED.b,hrW=(n-1)*n,hrB=0;
+  return {K:b[hrW+V.kc]===6&&b[hrW+V.rk]===4,Q:b[hrW+V.kc]===6&&b[hrW+V.rq]===4,k:b[hrB+V.kc]===-6&&b[hrB+V.rk]===-4,q:b[hrB+V.kc]===-6&&b[hrB+V.rq]===-4};
+}
+function edFEN(){
+  var q=new Position(ED.vk);q.b.set(ED.b);q.turn=ED.turn;
+  var ok=edCastleOk(),rt=0;
+  if(ED.cK&&ok.K)rt|=1;if(ED.cQ&&ok.Q)rt|=2;if(ED.ck&&ok.k)rt|=4;if(ED.cq&&ok.q)rt|=8;
+  q.rights=rt;q.ep=-1;q.hm=0;
+  return q.fen();
+}
+function edCheck(){
+  var n=ED.n,b=ED.b,wk=0,bk=0,bad=[];
+  for(var s=0;s<n*n;s++){var p=b[s];if(p===6)wk++;if(p===-6)bk++;
+    if(Math.abs(p)===1){var r=(s/n)|0;if(r===0||r===n-1)bad.push(E.sqName(n,s))}}
+  if(wk!==1)return 'Нужен ровно один белый король.';
+  if(bk!==1)return 'Нужен ровно один чёрный король.';
+  if(bad.length)return 'Пешка не может стоять на первой или последней горизонтали: '+bad.join(', ')+'.';
+  var q=new Position(ED.vk);q.setFEN(edFEN());
+  var opp=ED.turn===1?1:0; // index of the side that is NOT to move
+  if(q.isAtt(q.ksq[opp],ED.turn))return 'Король стороны, которая не ходит, под шахом. Так позиция невозможна.';
+  var st=q.status();
+  if(st.over&&st.kind==='mate')return 'Здесь уже мат: победа '+(st.winner===1?'белых':'чёрных')+'.';
+  if(st.over&&st.kind==='stalemate')return 'Здесь пат, ходов нет.';
+  return '';
+}
+function edRender(){
+  var n=ED.n,fl=ED.flip;
+  for(var s=0;s<n*n;s++){
+    var r=(s/n)|0,c=s%n,idx=dIdx(s,n,fl),d=ED.cells[idx],p=ED.b[s];
+    d.style.background=((r+c)%2)?SQD:SQL;
+    d.className='osq'+(ED.pick===s?' pick':'');
+    d.firstChild.innerHTML=p?svg(TL[Math.abs(p)],p>0?'w':'b'):'';
+  }
+  // palette
+  var pal=$('e-pal');pal.innerHTML='';
+  function btn(html,cls,on,fn,label){var b=document.createElement('button');b.type='button';b.className=cls||'';b.innerHTML=html;b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',label||'');b.onclick=fn;pal.appendChild(b)}
+  btn('Двигать','wide',ED.tool==='move',function(){ED.tool='move';ED.pick=-1;edRender()},'Двигать');
+  btn('Убрать','wide',ED.tool==='erase',function(){ED.tool='erase';ED.pick=-1;edRender()},'Убрать');
+  [1,-1].forEach(function(sg){ORDER.forEach(function(t){
+    var code=sg*t;
+    btn(svg(TL[t],sg>0?'w':'b'),'',ED.tool===code,function(){ED.tool=code;ED.pick=-1;edRender()},(sg>0?'Белая ':'Чёрная ')+PN[t]);
+  })});
+  // controls
+  seg('e-size',[['12','12×12'],['10','10×10'],['8','8×8']],function(){return ED.vk},function(v){edInit(v);edBuildBoard();edRender()});
+  seg('e-turn',[[1,'Белых'],[-1,'Чёрных']],function(){return ED.turn},function(v){ED.turn=v;ED.lines=null;edRender()});
+  var ok=edCastleOk(),ce=$('e-castle');ce.innerHTML='';
+  [['cK','K','O-O бел.'],['cQ','Q','O-O-O бел.'],['ck','k','O-O чёрн.'],['cq','q','O-O-O чёрн.']].forEach(function(a){
+    var b=document.createElement('button');b.type='button';b.textContent=a[2];b.style.fontSize='11px';b.style.padding='6px 2px';
+    var avail=ok[a[1]];b.disabled=!avail;b.style.opacity=avail?'1':'.4';
+    b.setAttribute('aria-pressed',String(avail&&ED[a[0]]));
+    b.onclick=function(){ED[a[0]]=!ED[a[0]];edRender()};ce.appendChild(b);
+  });
+  var msg=edCheck();ED.err=msg;
+  var m=$('e-msg');m.textContent=msg||'Позиция корректна.';m.style.color=msg?'var(--bad)':'var(--accent)';
+  ['e-bot','e-two','e-bb','e-an','e-c-calm','e-c-m','e-c-l','e-c-f'].forEach(function(id){$(id).disabled=!!msg});
+  $('e-fen').value=edFEN();
+  var arr=[];
+  if(ED.lines&&ED.lines.list&&ED.lines.list[0]&&ED.lines.fen===$('e-fen').value){var mv=ED.lines.list[0].move;arr.push([mv&255,(mv>>8)&255,'#FFB020'])}
+  setArrows($('earr'),n,fl,arr);
+}
+function edTap(i){
+  var n=ED.n,s=dIdx(i,n,ED.flip);ED.lines=null;$('e-res').innerHTML='';
+  if(ED.tool==='move'){
+    if(ED.pick<0){if(ED.b[s])ED.pick=s}
+    else{if(ED.pick!==s){ED.b[s]=ED.b[ED.pick];ED.b[ED.pick]=0}ED.pick=-1}
+  }else if(ED.tool==='erase'){ED.b[s]=0}
+  else{ED.b[s]=(ED.b[s]===ED.tool)?0:ED.tool}
+  edRender();
+}
+function edCoach(k){S.coach=k;edPlay('bot')}
+function edPlay(mode){
+  if(ED.err)return;
+  var fen=edFEN();
+  S.vk=ED.vk;S.mode=mode;S.human=ED.turn;
+  buildControls();newGame(null,fen);location.hash='play';
+}
+$('e-bot').onclick=function(){edPlay('bot')};
+$('e-two').onclick=function(){edPlay('two')};
+$('e-bb').onclick=function(){edPlay('bb')};
+$('e-c-calm').onclick=function(){edCoach('calm')};$('e-c-m').onclick=function(){edCoach('mittens')};$('e-c-l').onclick=function(){edCoach('levi')};$('e-c-f').onclick=function(){edCoach('fischer')};
+$('e-start').onclick=function(){edInit(ED.vk);edBuildBoard();edRender();$('e-res').innerHTML=''};
+$('e-clear').onclick=function(){ED.b.fill(0);var V=E.VARIANTS[ED.vk],n=ED.n;ED.b[V.kc]=-6;ED.b[(n-1)*n+V.kc]=6;ED.pick=-1;ED.lines=null;$('e-res').innerHTML='';edRender()};
+$('e-flip').onclick=function(){ED.flip=!ED.flip;edRender()};
+$('e-an').onclick=function(){
+  if(ED.err)return;
+  var fen=edFEN(),box=$('e-res');box.innerHTML='<p class="note">Считаю…</p>';
+  engineAsk({vk:ED.vk,fen:fen,hist:[],t:3600,d:18,k:3}).then(function(r){
+    if($('e-fen').value!==fen)return;
+    var list=(r&&r.list)||[];ED.lines={fen:fen,list:list};
+    var off=ED.turn===1?0:1,lang=S.lang==='ru'?1:0;
+    box.innerHTML='<div class="card" style="padding:12px 14px"><b>Лучшие ходы</b><ol class="lines">'+list.map(function(x){
+      var txt=x.pv.map(function(a,k){var ply=k+off;return (k===0||ply%2===0?((ply%2===0?(Math.floor(ply/2)+1)+'. ':(Math.floor(ply/2)+1)+'… ')):'')+a[lang]}).join(' ');
+      return '<li><b>'+evTxt(x.score*ED.turn)+'</b> '+txt+'</li>';
+    }).join('')+'</ol><p class="note" style="margin:6px 0 0">Оценка в пешках с точки зрения белых. Стрелка показывает лучший ход.</p></div>';
+    edRender();
+  });
+};
+$('e-fenload').onclick=function(){
+  var f=$('e-fen').value.trim(),msg=$('e-fenmsg');
+  try{
+    var rows=f.split(/\s+/)[0].split('/'),vk=String(rows.length);
+    if(!E.VARIANTS[vk])throw new Error('size');
+    var q=new Position(vk);q.setFEN(f);
+    ED.vk=vk;ED.n=q.n;ED.b=Int8Array.from(q.b);ED.turn=q.turn;
+    ED.cK=!!(q.rights&1);ED.cQ=!!(q.rights&2);ED.ck=!!(q.rights&4);ED.cq=!!(q.rights&8);
+    ED.pick=-1;ED.lines=null;$('e-res').innerHTML='';
+    edBuildBoard();edRender();msg.textContent='Позиция загружена.';
+  }catch(e){msg.textContent='Не удалось прочитать FEN. Фигуры: p n b r q k c, большие белые, маленькие чёрные.'}
+};
+$('e-fencopy').onclick=function(){
+  var ta=$('e-fen');try{navigator.clipboard.writeText(ta.value).then(function(){$('e-fenmsg').textContent='Скопировано.'},function(){ta.select();$('e-fenmsg').textContent='Текст выделен, скопируйте вручную.'})}catch(e){ta.select()}
+};
+edInit('12');edBuildBoard();edRender();
+
+// ---- lessons ---------------------------------------------------------------
+/*LESSONS*/
+/*DRILLS*/
+/*SCHOOL*/
+/*STUDIES*/
+/*CORE*/
+var COURSES={core:CORE,basic:LESSONS,school:SCHOOL,studies:CORE_STUDIES.concat(STUDIES)};
+var LS={c:'core',i:-1,pos:null,sel:-1,targets:[],cells:[],done:false,tries:0,touched:false,hint:false,sol:null,wrongT:'',item:null,marks:[],res:null,dr:null};
+function CUR(){return COURSES[LS.c]}
+function lsDone(){try{return JSON.parse(localStorage.getItem('caravan-lessons')||'[]')}catch(e){return []}}
+function lsMark(id){var d=lsDone();if(d.indexOf(id)<0){d.push(id);try{localStorage.setItem('caravan-lessons',JSON.stringify(d))}catch(e){}}}
+// ---- puzzle generator (runs in its own worker) ----
+function genPuzzle(E,st,tries){
+  if(!st.P){st.P=new E.Position('12');st.S=new E.Searcher(st.P,{ttBits:20})}
+  var P=st.P;
+  for(var t=0;t<tries;t++){
+    P.reset();
+    var np=12+Math.floor(Math.random()*30),ok=true;
+    for(var i=0;i<np;i++){
+      var L=P.legal();if(!L.length){ok=false;break}
+      var caps=L.filter(function(m){return P.b[(m>>8)&255]!==0}),r=Math.random(),m;
+      if(caps.length&&r<0.3)m=caps[Math.floor(Math.random()*caps.length)];
+      else{var pcs=L.filter(function(x){return Math.abs(P.b[x&255])!==1});m=(r<0.8&&pcs.length)?pcs[Math.floor(Math.random()*pcs.length)]:L[Math.floor(Math.random()*L.length)]}
+      P.play(m);
+    }
+    if(!ok||P.status().over||P.inCheck())continue;
+    var fen=P.fen(),white=P.turn===1;
+    var li=st.S.multi({timeMs:450,maxDepth:11},2);
+    if(li.length<2)continue;
+    var s1=li[0].score,s2=li[1].score,type=null;
+    if(s1>=250&&s1-s2>=250&&s1<29000)type='win';
+    else if(s1>=-80&&s1-s2>=300&&s1<29000)type='save';
+    if(!type)continue;
+    var pv=li[0].pv;
+    return {fen:fen,white:white,type:type,best:pv[0][2],s1:s1,s2:s2,en:pv.slice(0,4).map(function(x){return x[0]}),ru:pv.slice(0,4).map(function(x){return x[1]})};
+  }
+  return null;
+}
+var PW=null,PQ=[],PBusy=false,PWait=null,PFail=0;
+function pqWorker(){
+  if(PW!==null)return PW;
+  try{
+    var src=document.getElementById('engsrc').textContent+'\n'+genPuzzle.toString()+'\nvar st={P:null,S:null};onmessage=function(e){var r=null;try{r=genPuzzle(CamelEngine,st,4)}catch(x){}postMessage({p:r})};';
+    PW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    PW.onmessage=function(e){PBusy=false;var p=e.data.p;if(p){PQ.push(p);PFail=0}else PFail++;pqPump()};
+    PW.onerror=function(){PW=false;PBusy=false;pqPump()};
+  }catch(x){PW=false}
+  return PW;
+}
+function pqPump(){
+  if(PWait&&PQ.length){var f=PWait;PWait=null;f(PQ.shift())}
+  if(LS.c!=='school'||$('learn').hidden)return;
+  var w=pqWorker();
+  if(w===false){
+    if(PWait){var p=null;try{p=genPuzzle(E,{P:null,S:null},3)}catch(x){}var f2=PWait;if(p){PWait=null;f2(p)}else setTimeout(pqPump,50)}
+    return;
+  }
+  if(!PBusy&&(PQ.length<2||PWait)){PBusy=true;w.postMessage({})}
+}
+function puzzleItem(p){
+  var why=p.type==='win'?'Этот ход выигрывает материал или даёт решающий перевес.':'Это единственный ход, который удерживает позицию, остальные заметно хуже.';
+  return {fen:p.fen,kind:'puzzle',solution:[p.best],ring:[],
+    prompt:'Ход '+(p.white?'белых':'чёрных')+'. Найдите сильнейший ход. Сначала шахи и взятия, потом угрозы и вилки.',
+    explain:why+' Продолжение по движку: '+p.ru.join(' ')+'. (Оценка движка на небольшой глубине.)'};
+}
+var DRK=['camelsq','camelhit','loose','looseown','threat','fork','puzzle'];
+function lsList(){
+  var d=lsDone(),h='',L=CUR(),lastG='';
+  L.forEach(function(l,i){
+    var ok=d.indexOf(l.id)>=0;
+    if(l.group!==lastG){lastG=l.group;h+='<h3 class="lgrp">'+lastG+'</h3>'}
+    h+='<button type="button" class="lcard'+(ok?' ok':'')+'" data-i="'+i+'"><span class="no">'+(ok?'✓':(l.type==='drill'?'★':(i+1)))+'</span><span><b>'+l.title+'</b><span class="s">'+l.blurb+'</span></span></button>';
+  });
+  var cnt=d.filter(function(x){return L.some(function(l){return l.id===x})}).length;
+  $('l-hd').textContent=LS.c==='school'?'Большая школа':(LS.c==='studies'?'Этюды':(LS.c==='core'?'Основы Каравана 12×12':'Новая фигура'));
+  $('l-sub').textContent=LS.c==='studies'?'Сначала тактика Каравана без верблюдов, ниже этюды про новую фигуру. Каждый этюд проверен движком: найдите первый ход.':LS.c==='core'?'Главный раздел: четыре коня, большой центр, длинные линии ладей и слонов, безопасность короля. Верблюдов здесь почти нет, их разбирает раздел «Новая фигура».':LS.c==='school'?'Курс для тех, кто играл в обычные шахматы 8×8: как видеть угрозы и хорошие ходы на доске 12×12. Теория, разборы и бесконечные тренажёры (★). Задачи тактики подбирает движок, он же проверяет решение.':'Вводный раздел о верблюде: как он ходит и чем отличается от коня и слона. Короткие задачи проверены движком. Нажмите на фигуру, потом на поле.';
+  $('l-cs-c').className='btn'+(LS.c==='core'?' primary':'');$('l-cs-b').className='btn'+(LS.c==='basic'?' primary':'');$('l-cs-t').className='btn'+(LS.c==='studies'?' primary':'');$('l-cs-s').className='btn'+(LS.c==='school'?' primary':'');
+  $('l-cards').innerHTML=h+'<p class="note" style="margin-top:6px">Пройдено: '+cnt+' из '+L.length+'.'+(LS.c==='basic'?' Дальше есть «Большая школа» и «Этюды».':'')+'</p>';
+  $('l-list').hidden=false;$('l-view').hidden=true;LS.i=-1;
+  if(LS.c==='school')pqPump();
+}
+function lsOpen(i){
+  var l=CUR()[i];LS.i=i;LS.done=false;LS.tries=0;LS.touched=false;LS.sel=-1;LS.targets=[];LS.hint=false;LS.item=null;LS.marks=[];LS.res=null;LS.sol=l.solution||null;LS.wrongT=l.wrong||'';LS.dr=null;
+  var isD=l.type==='drill';
+  $('l-list').hidden=true;$('l-view').hidden=false;
+  $('l-num').textContent=(LS.c==='school'?'Шаг ':(LS.c==='studies'?'Этюд ':'Урок '))+(i+1)+' из '+CUR().length;
+  $('l-title').textContent=l.title;$('l-theory').textContent=l.theory;
+  $('l-fb').hidden=true;$('l-promo').hidden=true;$('l-hint').hidden=l.type==='explore'||isD;
+  $('l-check').hidden=true;$('l-again').hidden=!isD;$('l-reset').hidden=isD;$('l-prog').hidden=!isD;
+  $('l-next').disabled=true;$('l-next').textContent=i===CUR().length-1?'К списку':'Дальше ›';
+  var n=12,b=$('lbd');b.innerHTML='';LS.cells=[];
+  b.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+  for(var k=0;k<n*n;k++){var d=document.createElement('div');d.className='osq';var pc=document.createElement('div');pc.className='pc';d.appendChild(pc);(function(q){d.onclick=function(){lsTap(dIdx(q,n,LS.flip))}})(k);b.appendChild(d);LS.cells.push(d)}
+  if(isD){
+    LS.dr={solved:0,wait:false};
+    LS.pos=new Position('12');LS.pos.setFEN('12/12/12/12/12/12/12/12/12/12/12/12 w - - 0 1'.replace('12/12/12/12/12/12/12/12/12/12/12/12','11k/12/12/12/12/12/12/12/12/12/12/K11'));LS.flip=false;
+    $('l-goal').textContent='';lsRender();drNext();
+  }else{
+    LS.pos=new Position(l.vk);LS.pos.setFEN(l.fen);LS.flip=LS.pos.turn===-1;
+    $('l-goal').textContent=l.goal;lsRender();
+  }
+  window.scrollTo({top:0});
+}
+function drProg(){
+  var l=CUR()[LS.i],d=LS.dr;if(!d)return;
+  $('l-prog').textContent='Решено '+d.solved+' из '+l.need+(d.solved>=l.need?'. Шаг пройден, можно продолжать тренироваться или идти дальше.':'.');
+  if(d.solved>=l.need){lsMark(l.id);$('l-next').disabled=false}
+}
+function drNext(){
+  var l=CUR()[LS.i],kind=l.kind,d=LS.dr;
+  if(kind==='mix')kind=DRK[Math.floor(Math.random()*DRK.length)];
+  LS.marks=[];LS.res=null;LS.done=false;LS.sel=-1;LS.targets=[];LS.tries=0;LS.hint=false;
+  $('l-fb').hidden=true;drProg();
+  function show(it){
+    if(!it){lsFeedback(false,'Не получилось.','Нажмите «Новая задача» ещё раз.');return}
+    d.wait=false;LS.item=it;LS.pos=new Position('12');LS.pos.setFEN(it.fen);LS.flip=LS.pos.turn===-1;
+    LS.sol=it.solution||null;LS.wrongT='Это не то. Проверьте шахи, взятия и угрозы соперника.';
+    $('l-goal').textContent=it.prompt;
+    $('l-check').hidden=!it.multi;$('l-hint').hidden=!!it.multi;
+    lsRender();
+  }
+  if(kind==='puzzle'){
+    d.wait=true;$('l-goal').textContent='Движок подбирает задачу, это занимает несколько секунд…';LS.item=null;$('l-check').hidden=true;$('l-hint').hidden=true;
+    var tok=LS.i+':'+Math.random();LS.tok=tok;
+    PWait=function(p){if(LS.tok!==tok||LS.i<0)return;show(puzzleItem(p))};
+    pqPump();
+  }else{
+    var it=DR.gen(kind);show(it);
+  }
+}
+function drCheck(){
+  var it=LS.item,d=LS.dr;if(!it||!it.multi||LS.done)return;
+  var a=it.answer,m=LS.marks,miss=a.filter(function(s){return m.indexOf(s)<0}),extra=m.filter(function(s){return a.indexOf(s)<0});
+  LS.done=true;LS.res={};
+  a.forEach(function(s){LS.res[s]=m.indexOf(s)>=0?'okq':'miss'});extra.forEach(function(s){LS.res[s]='badq'});
+  $('l-check').hidden=true;
+  var nm=function(x){return x.map(function(s){return DR.sqName(12,s)}).join(', ')};
+  if(!miss.length&&!extra.length){d.solved++;lsFeedback(true,'Верно!',(it.explain||''));}
+  else lsFeedback(false,'Не совсем.',(miss.length?'Пропущено: '+nm(miss)+'. ':'')+(extra.length?'Лишнее: '+nm(extra)+'. ':'')+(it.explain||''));
+  drProg();lsRender();
+}
+function lsRender(){
+  var q=LS.pos,n=q.n,l=CUR()[LS.i],it=LS.item;
+  for(var s=0;s<n*n;s++){
+    var r=(s/n)|0,c=s%n,d=LS.cells[dIdx(s,n,LS.flip)],p=q.b[s],x='';
+    d.style.background=((r+c)%2)?SQD:SQL;
+    if(it){
+      if(it.ring&&it.ring.indexOf(s)>=0)x+=' ringq';
+      if(it.last&&it.last.indexOf(s)>=0)x+=' lastq';
+      if(LS.marks.indexOf(s)>=0)x+=' mk';
+      if(LS.res&&LS.res[s])x+=' '+LS.res[s];
+    }
+    d.className='osq'+(LS.sel===s?' sel':'')+(LS.targets.indexOf(s)>=0?(p?' cap':' dot'):'')+x;
+    d.firstChild.innerHTML=p?svg(TL[Math.abs(p)],p>0?'w':'b'):'';
+  }
+  if(!LS.hint||LS.done)setArrows($('larr'),n,LS.flip,[]);
+}
+function lsCoordSq(c){
+  var m=/^([a-l])(\d+)([a-l])(\d+)/.exec(c),n=LS.pos.n;
+  return [(n-parseInt(m[2],10))*n+'abcdefghijkl'.indexOf(m[1]),(n-parseInt(m[4],10))*n+'abcdefghijkl'.indexOf(m[3])];
+}
+function lsFeedback(ok,title,text){
+  var f=$('l-fb');f.hidden=false;f.className='card '+(ok?'fb-ok':'fb-no');
+  f.innerHTML='<p style="margin:0"><b>'+title+'</b> '+text+'</p>';
+}
+function lsTap(s){
+  var q=LS.pos,l=CUR()[LS.i],isD=l.type==='drill';
+  if(isD){
+    if(!LS.item||LS.done)return;
+    if(LS.item.multi){var k=LS.marks.indexOf(s);if(k>=0)LS.marks.splice(k,1);else LS.marks.push(s);$('l-check').disabled=false;lsRender();return}
+  }
+  if(LS.done&&l.type!=='explore')return;
+  var legal=q.legal(),p=q.b[s];
+  if(LS.sel>=0&&LS.targets.indexOf(s)>=0){
+    if(l.type==='explore'){lsFeedback(false,'Здесь только смотрим.','Нажмите на фигуру, чтобы увидеть её ходы. Ходить в этом уроке не нужно.');return}
+    var ms=legal.filter(function(m){return (m&255)===LS.sel&&((m>>8)&255)===s});
+    if(ms.length>1&&((ms[0]>>16)&15)){
+      var pe=$('l-promo');pe.innerHTML='<span class="note">Выберите фигуру</span>';var sd=q.turn===1?'w':'b';
+      ms.forEach(function(mm){var tt=(mm>>16)&15,bb=document.createElement('button');bb.type='button';bb.innerHTML=svg(TL[tt],sd);bb.setAttribute('aria-label','Превратить в '+PN[tt]);bb.onclick=function(){pe.hidden=true;lsTry(mm)};pe.appendChild(bb)});
+      pe.hidden=false;return;
+    }
+    lsTry(ms[0]);return;
+  }
+  lsSel(s);
+}
+function lsTry(m){
+  var q=LS.pos,l=CUR()[LS.i],isD=l.type==='drill',co=q.coord(m);
+  {
+    if(LS.sol.indexOf(co)>=0){
+      q.play(m);LS.sel=-1;LS.targets=[];LS.done=true;LS.hint=false;
+      lsRender();
+      if(isD){LS.dr.solved++;lsFeedback(true,'Верно!',LS.item.explain||'');drProg()}
+      else{lsMark(l.id);lsFeedback(true,'Верно!',l.done.replace(/^Верно[:.]\s*/,''));$('l-next').disabled=false}
+    }else{
+      LS.tries++;LS.sel=-1;LS.targets=[];lsRender();
+      var w=$('lbw');w.classList.remove('shake');void w.offsetWidth;w.classList.add('shake');
+      lsFeedback(false,'Не то.',LS.wrongT+(LS.tries>=2?' Нажмите «Подсказка», если нужна помощь.':''));
+    }
+  }
+}
+function lsSel(s){
+  $('l-promo').hidden=true;
+  var q=LS.pos,l=CUR()[LS.i],legal=q.legal(),p=q.b[s];
+  if(p*q.turn>0||(l.type==='explore'&&p)){
+    LS.sel=s;LS.touched=true;if(l.type==='explore')lsMark(l.id);
+    LS.targets=(p*q.turn>0)?legal.filter(function(m){return (m&255)===s}).map(function(m){return (m>>8)&255}):[];
+    if(l.type==='explore'){
+      if(p*q.turn<0){var t0=q.turn;q.turn=-q.turn;var lg=q.legal();q.turn=t0;LS.targets=lg.filter(function(m){return (m&255)===s}).map(function(m){return (m>>8)&255})}
+      $('l-next').disabled=false;
+      if(LS.done===false){var cn=LS.targets.length;lsFeedback(true,((PN[Math.abs(p)]||'фигура').charAt(0).toUpperCase()+(PN[Math.abs(p)]||'фигура').slice(1))+': '+cn+' '+(cn%10===1&&cn%100!==11?'ход':(cn%10>=2&&cn%10<=4&&(cn%100<10||cn%100>=20)?'хода':'ходов'))+'.',(l.done||''));}
+    }
+  }else{LS.sel=-1;LS.targets=[]}
+  lsRender();
+}
+$('l-cards').onclick=function(e){var b=e.target.closest('button[data-i]');if(b)lsOpen(parseInt(b.getAttribute('data-i'),10))};
+$('l-cs-c').onclick=function(){LS.c='core';lsList()};$('l-cs-b').onclick=function(){LS.c='basic';lsList()};
+$('l-cs-t').onclick=function(){LS.c='studies';lsList()};
+$('l-cs-s').onclick=function(){LS.c='school';lsList()};
+$('l-back').onclick=function(){LS.tok=null;PWait=null;lsList()};
+$('l-reset').onclick=function(){lsOpen(LS.i)};
+$('l-again').onclick=function(){drNext()};
+$('l-check').onclick=drCheck;
+$('l-next').onclick=function(){LS.tok=null;PWait=null;if(LS.i>=CUR().length-1)lsList();else lsOpen(LS.i+1)};
+$('l-hint').onclick=function(){
+  if(!LS.sol||LS.done)return;
+  var ft=lsCoordSq(LS.sol[0]);LS.hint=true;LS.tries=Math.max(LS.tries,2);
+  setArrows($('larr'),LS.pos.n,LS.flip,[[ft[0],ft[1],'#FFB020']]);
+  lsFeedback(false,'Подсказка.','Стрелка показывает ход. Нажмите на фигуру и выберите это поле.');
+};
+lsList();
+
+// ---- live evaluation, material, move labels ----------------------------------
+var G={need:false,ver:0,res:[],lab:[],busy:false,lastEv:null},coordLog=[];
+var PTS={1:1,2:3,3:3,4:5,5:9,7:3};
+var LAB={
+  brilliant:{n:'Бриллиант',s:'!!',c:'#1BACA6'},
+  great:{n:'Замечательный ход',s:'!',c:'#5B8BB0'},
+  best:{n:'Лучший ход',s:'★',c:'#6FA83A'},
+  excellent:{n:'Отличный ход',s:'✓',c:'#7FB069'},
+  good:{n:'Хороший ход',s:'✓',c:'#98A885'},
+  book:{n:'Теоретический ход',s:'Т',c:'#A88865'},
+  inacc:{n:'Неточность',s:'?!',c:'#D9A400'},
+  mistake:{n:'Ошибка',s:'?',c:'#E58F2A'},
+  miss:{n:'Упущенная возможность',s:'×',c:'#E8706A'},
+  blunder:{n:'Зевок',s:'??',c:'#CA3431'}
+};
+var LORDER=['brilliant','great','best','excellent','good','book','inacc','mistake','miss','blunder'];
+function labelsActive(){return S.labPref==='on'||(S.labPref==='auto'&&S.mode==='bb')}
+function judgeActive(){return S.mode!=='net'&&(S.evb||labelsActive()||G.need||(S.mode==='bot'&&S.coach==='calm'))}
+function saveJudge(){try{localStorage.setItem('caravan-judge',(S.evb?'1':'0')+'|'+S.labPref)}catch(e){}}
+(function(){try{var v=(localStorage.getItem('caravan-judge')||'').split('|');if(v.length===2){S.evb=v[0]==='1';if(['auto','on','off'].indexOf(v[1])>=0)S.labPref=v[1]}}catch(e){}})();
+function wp(cp){cp=Math.max(-1500,Math.min(1500,cp));return 50+50*(2/(1+Math.exp(-0.00368208*cp))-1)}
+function turnAt(p){var base=(S.startFen&&S.startFen.split(' ')[1]==='b')?-1:1;return p%2?-base:base}
+function countPieces(q){var c=[{},{}];for(var s=0;s<q.n*q.n;s++){var p=q.b[s];if(p){var ci=p>0?0:1,t=Math.abs(p);c[ci][t]=(c[ci][t]||0)+1}}return c}
+function posAt(i){var q=new Position(S.vk);if(S.startFen)q.setFEN(S.startFen);for(var j=0;j<i;j++)q.play(pos.hist[j]);return q}
+function matBal(q){var m=0;for(var s=0;s<q.n*q.n;s++){var p=q.b[s];if(p)m+=(p>0?1:-1)*(E.VAL[Math.abs(p)]||0)}return m}
+function isSacrifice(i){
+  var b=G.res[i+1];if(!b||!b.list.length||!b.list[0].pv||b.list[0].pv.length<3)return false;
+  var q=posAt(i),sign=(q.turn===1?1:-1),base=matBal(q)*sign;
+  q.play(pos.hist[i]);
+  var pv=b.list[0].pv,n=Math.min(4,pv.length);
+  for(var k=0;k<n;k++){var m=findCoord(q,pv[k][2]);if(!m)return false;q.play(m)}
+  return (matBal(q)*sign-base)<=-250;
+}
+function classifyMove(i){
+  var a=G.res[i],b=G.res[i+1],m=pos.hist[i];
+  if(!a||!b||!m||!a.list||!a.list.length)return;
+  var best=a.list[0],sB=best.score,after=-b.score,played=(m===best.move);
+  var loss=played?0:Math.max(0,wp(sB)-wp(after));
+  var prevLoss=G.lab[i-1]?G.lab[i-1].loss:0;
+  var k;
+  var isBook=i<OPEN.line.length&&coordLog.slice(0,i+1).join(' ')===OPEN.line.slice(0,i+1).join(' ');
+  if(isBook)k='book';
+  else if((played||loss<=2)&&wp(after)>=45&&wp(sB)<90&&isSacrifice(i))k='brilliant';
+  else if(played&&a.list.length>1&&wp(sB)-wp(a.list[1].score)>=15&&!(i>0&&((pos.hist[i-1]>>8)&255)===((m>>8)&255)))k='great';
+  else if(played||loss<=0.5)k='best';
+  else if(loss<=2)k='excellent';
+  else if(loss<=5)k='good';
+  else if(loss<=10)k='inacc';
+  else if(loss<=20)k='mistake';
+  else k='blunder';
+  if((k==='inacc'||k==='mistake')&&prevLoss>=10&&loss>5)k='miss';
+  G.lab[i]={k:k,loss:loss};
+}
+function pump(){
+  if(!pos||!judgeActive()||G.busy)return;
+  var len=pos.hist.length,p=-1;
+  for(var k=len;k>=0;k--){if(!G.res[k]){p=k;break}}
+  if(p<0)return;
+  if(p===len&&over){G.res[p]={list:[],score:stInfo.kind==='mate'?-30000:0,term:true};afterJudge(p);pump();return}
+  G.busy=true;var ver=G.ver;
+  engineAsk({vk:S.vk,fen:S.startFen,hist:pos.hist.slice(0,p),k:2,t:600,d:12}).then(function(r){
+    if(ver!==G.ver)return;
+    G.busy=false;
+    var l=(r&&r.list)||[];
+    G.res[p]={list:l,score:l.length?l[0].score:0};
+    afterJudge(p);pump();
+  });
+}
+function afterJudge(p){
+  if(REPO)renderReport();
+  for(var i=Math.max(0,p-2);i<=p&&i<pos.hist.length;i++)classifyMove(i);
+  coachJudge();
+  if(REPO)renderReport();
+  if(p===pos.hist.length||p===pos.hist.length-1){render();renderLog()}
+  else if(labelsActive())renderLog();
+}
+function renderEval(){
+  var bar=$('evbar');bar.hidden=!S.evb||S.mode==='net';if(bar.hidden)return;
+  var len=pos.hist.length,r=G.res[len],w,k=len;
+  while(k>=0&&!G.res[k])k--;
+  if(k>=0)w=G.res[k].score*turnAt(k);else w=0;
+  var pct=Math.max(3,Math.min(97,wp(w))),fl=$('evfill'),tx=$('evtxt');
+  bar.classList.toggle('flip',!!S.flipped);
+  fl.style.height=pct+'%';
+  var txt;
+  if(Math.abs(w)>=29000){var mv=Math.ceil((30000-Math.abs(w))/2);txt='M'+Math.max(1,mv)}
+  else{var v=Math.abs(w)/100;txt=v>=10?String(Math.round(v)):v.toFixed(1)}
+  tx.textContent=txt;
+  var whiteEnd=w>=0,atBottom=S.flipped?!whiteEnd:whiteEnd;
+  tx.style.top=atBottom?'auto':'0';tx.style.bottom=atBottom?'0':'auto';
+  tx.style.color=whiteEnd?'#2B2926':'#F4F2EC';
+  bar.style.opacity=r?'1':'.7';
+}
+function renderCaptured(){
+  var cur=countPieces(pos);
+  function mat(ci){var m=0;for(var t in cur[ci])if(PTS[t])m+=PTS[t]*cur[ci][t];return m}
+  var diff=mat(0)-mat(1);
+  [['cap-top',S.flipped?1:-1],['cap-bot',S.flipped?-1:1]].forEach(function(x){
+    var el=$(x[0]),c=x[1],ci=c===1?0:1,oi=1-ci,h='';
+    var nm=S.mode==='bot'?(c===S.human?'Вы':'Бот'):(c===1?'Белые':'Чёрные');
+    if(S.mode==='bb')nm+=' · '+LEVELS[c===1?S.level:S.level2].name;
+    h+='<b>'+nm+'</b>';
+    if(S.startCnt){
+      [5,4,3,2,7,1].forEach(function(t){
+        var miss=(S.startCnt[oi][t]||0)-(cur[oi][t]||0);
+        if(miss>0){h+='<span class="ic">';for(var k=0;k<miss;k++)h+=svg(TL[t],oi===0?'w':'b');h+='</span>'}
+      });
+    }
+    var adv=c===1?diff:-diff;
+    if(adv>0)h+='<span class="adv">+'+adv+'</span>';
+    el.innerHTML=h;
+  });
+}
+function renderGameUI(){
+  renderEval();renderCaptured();renderReport();
+  var la=labelsActive(),cap=$('mv-cap'),sum=$('g-sum'),n=pos.hist.length;
+  // badge on last move
+  if(la&&n&&G.lab[n-1]){
+    var lb=G.lab[n-1],to=(pos.hist[n-1]>>8)&255,d=cells[S.flipped?pos.n*pos.n-1-to:to];
+    if(d){var b=document.createElement('span');b.className='bdg';b.style.background=LAB[lb.k].c;b.textContent=LAB[lb.k].s;d.appendChild(b)}
+  }
+  cap.hidden=!la||!n;
+  if(la&&n){
+    var lb2=G.lab[n-1],san=(S.lang==='ru'?logRu:logEn)[n-1],side=((n-1)+(turnAt(0)===1?0:1))%2===0?'Белые':'Чёрные';
+    cap.innerHTML=lb2?'<b>'+side+' '+san+'</b> <i class="sym" style="background:'+LAB[lb2.k].c+'">'+LAB[lb2.k].s+'</i> '+LAB[lb2.k].n:'<span class="note">Оцениваю ход…</span>';
+  }
+  // summary per side
+  var cnt=[{},{}],any=false;
+  for(var i=0;i<n;i++){if(G.lab[i]){var sd=(i+(turnAt(0)===1?0:1))%2;cnt[sd][G.lab[i].k]=(cnt[sd][G.lab[i].k]||0)+1;any=true}}
+  sum.hidden=!(la&&any);
+  if(la&&any){
+    sum.innerHTML=[0,1].map(function(sd){
+      var chips=LORDER.filter(function(k){return cnt[sd][k]}).map(function(k){return '<span class="cp" title="'+LAB[k].n+'"><i class="sym" style="background:'+LAB[k].c+'">'+LAB[k].s+'</i>'+cnt[sd][k]+'</span>'}).join('');
+      return '<div class="row"><b>'+(sd===0?'Белые':'Чёрные')+'</b>'+chips+'</div>';
+    }).join('');
+  }
+}
+
+// ---- hint + game analysis --------------------------------------------------
+var hintMv=null;
+function scoreTxt(s,pov){ // s from side-to-move POV; pov=1 white
+  if(Math.abs(s)>=29000)return (s*pov>0?'мат в ':'мат против: ')+'';
+  var v=s*pov/100;return (v>0?'+':'')+v.toFixed(1).replace('.',',');
+}
+function evTxt(w){ if(Math.abs(w)>=29000)return w>0?'мат белым':'мат чёрным'; var v=w/100;return (v>0?'+':'')+v.toFixed(1).replace('.',',') }
+function doHint(){
+  if(over||thinking||promoMoves||LOCK)return;
+  HINTED=true;
+  if(S.mode==='bot'&&pos.turn!==S.human)return;
+  var tok=++botTok;thinking=true;render();stEl.textContent='Ищу лучший ход…';
+  engineAsk({vk:S.vk,fen:S.startFen,hist:pos.hist.slice(),t:1800,d:12,noise:0,seed:0}).then(function(r){
+    if(tok!==botTok)return;
+    thinking=false;
+    if(!r||!r.move){render();return}
+    hintMv=r.move;render();
+    stEl.textContent='Подсказка: '+pos.san(r.move,S.lang)+' · оценка '+evTxt(r.score*pos.turn);
+    if(S.mode==='bot'&&S.coach==='calm')coachSay(coachHintText(pos,r.move,r.score));
+  });
+}
+$('b-hint').onclick=doHint;
+
+var A={off:0,run:0,fen:null,lines:null,vk:'12',moves:[],res:[],j:0,n:12,cells:[],d:7,t:400,done:false};
+var ACL=[ // loss thresholds (centipawns) -> label
+  [20,'',''],[60,'?!','неточность'],[150,'?','ошибка'],[1e9,'??','грубая ошибка']];
+function clampS(s){return Math.max(-1500,Math.min(1500,s))}
+function classify(i){
+  var r=A.res[i],nx=A.res[i+1];
+  if(!r||!nx||!r.mv)return null;
+  if(r.forced||nx.forced)return {loss:0,k:0,best:r.mv===r.best};
+  var loss=Math.max(0,clampS(r.score)+clampS(nx.score));
+  if(r.mv===r.best)loss=0;
+  var k=0;while(loss>ACL[k][0])k++;
+  return {loss:loss,k:k,best:r.mv===r.best};
+}
+function startAnalysis(deep){
+  if(!pos||!pos.hist.length){showAna();return}
+  var tok=++A.run;
+  A.vk=S.vk;A.n=pos.n;A.fen=S.startFen;A.moves=pos.hist.slice();A.res=[];A.done=false;A.j=0;A.lines=null;A.off=(A.fen&&A.fen.split(' ')[1]==='b')?1:0;
+  A.d=deep?18:12;A.t=deep?3000:700;
+  var ap=new Position(A.vk);if(A.fen)ap.setFEN(A.fen);
+  var i=0,N=A.moves.length;
+  $('a-empty').hidden=true;$('a-main').hidden=false;
+  buildAnaBoard();renderAna();
+  function next(rec){
+    if(i<N){var m=A.moves[i];rec.mv=m;rec.sru=ap.san(m,'ru');rec.sen=ap.san(m,'en');rec.ms=[m&255,(m>>8)&255];ap.play(m)}
+    A.res.push(rec);i++;
+    $('a-prog').firstChild.style.width=Math.round(100*i/(N+1))+'%';
+    if(i%2===0||i>N)renderAna();
+    if(i<=N)step();
+    else{A.done=true;A.j=firstBad();renderAna()}
+  }
+  function step(){
+    if(tok!==A.run)return;
+    var st=ap.status(),rec={score:0,best:0,forced:false,mv:0};
+    if(st.over){rec.score=st.kind==='mate'?-30000:0;rec.term=st.kind;next(rec);return}
+    var L=ap.legal();
+    function fill(best,sc,pv){
+      rec.best=best;rec.score=sc;rec.pv=pv;
+      rec.bru=ap.san(best,'ru');rec.ben=ap.san(best,'en');rec.bs=[best&255,(best>>8)&255];
+    }
+    if(L.length===1){rec.forced=true;fill(L[0],0,null);next(rec);return}
+    engineAsk({vk:A.vk,fen:A.fen,hist:A.moves.slice(0,i),t:A.t,d:A.d,noise:0,pv:1}).then(function(r){
+      if(tok!==A.run)return;
+      if(!r||!r.move){fill(L[0],0,null)}else fill(r.move,r.score,r.pv);
+      next(rec);
+    });
+  }
+  setTimeout(step,30);
+}
+function firstBad(){ // jump to the most serious mistake, else start
+  var bi=-1,bl=0;
+  for(var i=0;i<A.moves.length;i++){var c=classify(i);if(c&&c.k>=2&&c.loss>bl){bl=c.loss;bi=i}}
+  return bi<0?0:bi;
+}
+function buildAnaBoard(){
+  var b=$('abd'),n=A.n;b.innerHTML='';A.cells=[];
+  b.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+  for(var i=0;i<n*n;i++){var d=document.createElement('div');d.className='osq';var p=document.createElement('div');p.className='pc';d.appendChild(p);b.appendChild(d);A.cells.push(d)}
+}
+function anaPos(j){var q=new Position(A.vk);if(A.fen)q.setFEN(A.fen);for(var i=0;i<j;i++)q.play(A.moves[i]);return q}
+function whiteEv(i){var r=A.res[i];if(!r)return 0;return clampS(r.score)*((i+A.off)%2===0?1:-1)}
+function renderAna(){
+  var N=A.moves.length,n=A.n,j=Math.min(A.j,N),q=anaPos(j),r=A.res[j];
+  var mv=r&&r.mv?r.ms:[],bs=r&&r.bs&&r.best&&!r.term?r.bs:[];
+  for(var s=0;s<n*n;s++){
+    var rr=(s/n)|0,c=s%n,idx=S.flipped?(n*n-1-s):s,d=A.cells[idx],p=q.b[s];
+    d.style.background=mv.indexOf(s)>=0?'var(--hl2)':(((rr+c)%2)?SQD:SQL);
+    d.className='osq'+(bs.indexOf(s)>=0&&A.done?' bst':'');
+    d.firstChild.innerHTML=p?svg(TL[Math.abs(p)],p>0?'w':'b'):'';
+  }
+  var arrs=[];
+  if(A.done&&r&&r.bs&&r.best){
+    var cc=r.mv?classify(j):null;
+    if(r.ms&&cc&&cc.k>=1)arrs.push([r.ms[0],r.ms[1],'#FF4D5E']);
+    arrs.push([r.bs[0],r.bs[1],'#FFB020']);
+  }
+  setArrows($('aarr'),n,S.flipped,arrs);
+  // status + summary
+  var have=A.res.length;
+  $('a-st').textContent=A.done?'Анализ готов':'Анализ… '+have+' из '+(N+1);
+  $('a-prog').style.display=A.done?'none':'block';
+  var cnt=[[0,0,0,0],[0,0,0,0]],loss=[0,0],mc=[0,0];
+  for(var i=0;i<N;i++){var cl=classify(i);if(!cl)continue;var side=(i+A.off)%2;cnt[side][cl.k]++;loss[side]+=cl.loss;mc[side]++}
+  function sm(side,name){
+    var av=mc[side]?(loss[side]/mc[side]/100):0;
+    return '<div class="sc"><b>'+name+'</b><span>Средняя потеря: '+av.toFixed(2).replace('.',',')+'</span><span>Неточностей ?!: '+cnt[side][1]+'</span><span>Ошибок ?: '+cnt[side][2]+'</span><span>Грубых ??: '+cnt[side][3]+'</span></div>';
+  }
+  $('a-sum').innerHTML=sm(0,'Белые')+sm(1,'Чёрные');
+  // graph
+  var W=320,H=90,pts=[],h='';
+  for(var k=0;k<have;k++){var w=Math.max(-600,Math.min(600,whiteEv(k)));pts.push([N?k*W/N:W/2,H/2-w/600*(H/2-4)])}
+  h+='<rect x="0" y="0" width="'+W+'" height="'+H/2+'" fill="var(--chip)" opacity=".5"/>';
+  h+='<line x1="0" x2="'+W+'" y1="'+H/2+'" y2="'+H/2+'" stroke="var(--line)" stroke-width="1"/>';
+  if(pts.length>1){
+    var line=pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ');
+    h+='<polygon points="0,'+H/2+' '+line+' '+pts[pts.length-1][0].toFixed(1)+','+H/2+'" fill="var(--accent)" opacity=".18"/>';
+    h+='<polyline points="'+line+'" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/>';
+  }
+  for(var m2=0;m2<N&&m2<have-1;m2++){var c2=classify(m2);if(c2&&c2.k>=2){var pp=pts[m2+1];h+='<circle cx="'+pp[0].toFixed(1)+'" cy="'+pp[1].toFixed(1)+'" r="3" fill="'+(c2.k===3?'var(--bad)':'var(--warn)')+'"/>'}}
+  if(pts[j])h+='<line x1="'+pts[j][0].toFixed(1)+'" x2="'+pts[j][0].toFixed(1)+'" y1="0" y2="'+H+'" stroke="var(--fg)" stroke-width="1" stroke-dasharray="3 3"/>';
+  $('a-graph').innerHTML=h;
+  // note
+  var lang=S.lang,nt='';
+  if(r){
+    
+    if(r.mv){
+      var cl2=classify(j),nm=Math.floor((j+A.off)/2)+1;
+      var san=lang==='ru'?r.sru:r.sen,bsan=lang==='ru'?r.bru:r.ben;
+      nt+='<p><b>'+nm+((j+A.off)%2?'… ':'. ')+san+'</b> '+(cl2&&cl2.k?'<span class="tg k'+cl2.k+'">'+ACL[cl2.k][2]+'</span>':(cl2&&cl2.best?'<span class="tg k0">лучший ход</span>':'<span class="tg k0">хороший ход</span>'))+'</p>';
+      if(r.forced)nt+='<p class="note">Единственный ход.</p>';
+      else if(cl2&&cl2.k){nt+='<p>Потеря около '+(cl2.loss/100).toFixed(1).replace('.',',')+' пешки. Лучше было <b>'+bsan+'</b>.</p>'}
+      else if(cl2&&!cl2.best){nt+='<p class="note">Движок предпочёл бы '+bsan+', но разница небольшая.</p>'}
+      nt+='<p class="note">Оценка позиции перед ходом: '+evTxt(whiteEv(j))+' (для белых).</p>';
+    }else if(r.term){
+      nt+='<p><b>Конец партии.</b> '+(r.term==='mate'?'Мат.':r.term==='stalemate'?'Пат.':'Ничья.')+'</p>';
+    }else if(A.done){
+      nt+='<p><b>Позиция после последнего хода.</b> Лучший ход здесь: <b>'+(lang==='ru'?r.bru:r.ben)+'</b>, оценка '+evTxt(whiteEv(j))+'.</p>';
+    }
+  }else nt='<p class="note">Считаю…</p>';
+  if(r&&A.done&&r.pv&&r.pv.length&&r.best){
+    nt+='<p class="note">Линия движка: '+pvText(r.pv,j)+'</p>';
+  }
+  if(r&&A.done&&!r.term&&!r.forced){
+    nt+='<div class="btns" style="margin-top:6px"><button class="btn" id="a-multi" type="button">Три лучших варианта</button></div>';
+    if(A.lines&&A.lines.j===j&&A.lines.list){
+      nt+='<ol class="lines">'+A.lines.list.map(function(x){return '<li><b>'+evTxt(x.score*((j+A.off)%2===0?1:-1))+'</b> '+pvText(x.pv,j)+'</li>'}).join('')+'</ol>';
+    }else if(A.lines&&A.lines.j===j){nt+='<p class="note">Считаю…</p>'}
+  }
+  $('a-note').innerHTML=nt;
+  var mb=$('a-multi');if(mb)mb.onclick=function(){
+    var jj=A.j;A.lines={j:jj,list:null};renderAna();
+    engineAsk({vk:A.vk,fen:A.fen,hist:A.moves.slice(0,jj),t:3600,d:18,k:3}).then(function(rr){
+      if(A.j===jj&&A.lines&&A.lines.j===jj){A.lines.list=(rr&&rr.list)||[];renderAna()}
+    });
+  };
+  // moves list
+  var lh='';
+  for(var i2=0;i2<N;i2++){
+    var rec=A.res[i2];if(!rec||!rec.sru)break;
+    if((i2+A.off)%2===0)lh+='<span class="n">'+(Math.floor((i2+A.off)/2)+1)+'.</span> ';else if(i2===0)lh+='<span class="n">1…</span> ';
+    var c3=A.res[i2+1]?classify(i2):null,mk=c3&&c3.k?ACL[c3.k][1]:'';
+    lh+='<button type="button" class="m'+(i2===j?' cur':'')+(c3&&c3.k?' k'+c3.k:'')+'" data-j="'+i2+'">'+(lang==='ru'?rec.sru:rec.sen)+mk+'</button> ';
+  }
+  $('a-line').innerHTML=lh;
+  var cur=$('a-line').querySelector('.cur');if(cur&&A.done)cur.scrollIntoView({block:'nearest'});
+  $('a-first').disabled=$('a-prev').disabled=j===0;
+  $('a-next').disabled=$('a-last').disabled=j>=N;
+}
+function pvText(pv,j){
+  var out=[],lang=S.lang==='ru'?1:0;
+  pv.forEach(function(x,k){
+    var ply=j+k+A.off;
+    if(k===0||ply%2===0)out.push((ply%2===0?(Math.floor(ply/2)+1)+'. ':(Math.floor(ply/2)+1)+'… ')+x[lang]);else out.push(x[lang]);
+  });
+  return out.join(' ');
+}
+function nextBad(){
+  var N=A.moves.length,start=A.j+1;
+  for(var k=0;k<N;k++){var i=(start+k)%N,c=classify(i);if(c&&c.k>=2){anaGo(i);return}}
+}
+function anaGo(j){A.j=Math.max(0,Math.min(A.moves.length,j));if(A.res[A.j])renderAna()}
+$('a-first').onclick=function(){anaGo(0)};
+$('a-prev').onclick=function(){anaGo(A.j-1)};
+$('a-next').onclick=function(){anaGo(A.j+1)};
+$('a-last').onclick=function(){anaGo(A.moves.length)};
+$('a-line').onclick=function(e){var b=e.target.closest('button[data-j]');if(b)anaGo(parseInt(b.getAttribute('data-j'),10))};
+$('a-graph').onclick=function(e){
+  var rc=this.getBoundingClientRect(),x=(e.clientX-rc.left)/rc.width,N=A.moves.length;
+  anaGo(Math.round(x*N));
+};
+$('a-bad').onclick=nextBad;
+$('a-redo').onclick=function(){startAnalysis(true)};
+$('b-ana').onclick=function(){startAnalysis(false);location.hash='ana'};
+$('a-go-empty').onclick=function(){location.hash='play'};
+function showAna(){$('a-empty').hidden=false;$('a-main').hidden=true}
+
+// ---- rules page diagrams ---------------------------------------------------
+function buildRules(){
+  // setup diagram: 4 rows x 12 files
+  var V=E.VARIANTS['12'],cs=30,W=12*cs,rows=['b','bp','wp','w'],H=4*cs+20,out='<svg class="diagram" width="100%" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Расстановка фигур">';
+  rows.forEach(function(rk,ri){
+    for(var c=0;c<12;c++){
+      var dark=(ri+c)%2===1;
+      out+='<rect x="'+c*cs+'" y="'+ri*cs+'" width="'+cs+'" height="'+cs+'" fill="'+(dark?SQD:SQL)+'"/>';
+      var t=null,col=rk[0]==='w'?'w':'b';
+      if(rk.length===2)t='p';else t=V.back[c];
+      out+='<g transform="translate('+c*cs+' '+ri*cs+') scale('+cs/45+')"><g fill="'+COL[col].f+'" stroke="'+COL[col].s+'" stroke-width="1.5">'+PS[t](col)+'</g></g>';
+    }
+  });
+  for(var c=0;c<12;c++)out+='<text x="'+(c*cs+cs/2)+'" y="'+(4*cs+14)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity=".65">'+FILES[c]+'</text>';
+  out+='</svg>';
+  $('setup').innerHTML=out;
+
+  // camel diagram 9x9
+  var N=9,k=26,D=N*k,mid=4,o='<svg class="diagram" width="100%" style="max-width:'+D+'px" viewBox="0 0 '+D+' '+D+'" role="img" aria-label="Ходы верблюда">';
+  for(var r=0;r<N;r++)for(var c=0;c<N;c++)o+='<rect x="'+c*k+'" y="'+r*k+'" width="'+k+'" height="'+k+'" fill="'+(((r+c)%2)?SQD:SQL)+'"/>';
+  [[1,3],[3,1]].forEach(function(p){[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(s){
+    [[p[0]*s[0],p[1]*s[1]],[p[1]*s[0],p[0]*s[1]]].forEach(function(d){});
+  })});
+  var seen={};
+  [[1,3],[3,1]].forEach(function(p){[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(s){
+    var dr=p[0]*s[0],dc=p[1]*s[1],key=dr+','+dc;if(seen[key])return;seen[key]=1;
+    o+='<circle cx="'+((mid+dc)*k+k/2)+'" cy="'+((mid+dr)*k+k/2)+'" r="'+k*0.2+'" fill="rgba(0,0,0,.35)"/>';
+  })});
+  o+='<g transform="translate('+mid*k+' '+mid*k+') scale('+k/45+')"><g fill="'+COL.w.f+'" stroke="'+COL.w.s+'" stroke-width="1.5">'+PS.c('w')+'</g></g></svg>';
+  $('camelDiagram').innerHTML=o;
+
+  // pieces table
+  var rowsT=[
+    [4,'Ладья','По прямой на любое число клеток.'],
+    [2,'Конь','Ход буквой «2+1», перепрыгивает фигуры.'],
+    [7,'Верблюд','Ход «3+1», перепрыгивает фигуры, всегда остаётся на одном цвете полей.'],
+    [3,'Слон','По диагонали на любое число клеток.'],
+    [5,'Ферзь','Как ладья и слон вместе.'],
+    [6,'Король','На одну клетку в любую сторону. Рокировка описана ниже.'],
+    [1,'Пешка','Вперёд на одну клетку (с начальной линии можно на две), бьёт по диагонали вперёд.']
+  ];
+  var tb='<tr><th></th><th>Фигура</th><th>Ход</th></tr>';
+  rowsT.forEach(function(r){tb+='<tr><td class="ic" style="background:'+SQL+'">'+svg(TL[r[0]],'w')+'</td><td><b>'+r[1]+'</b></td><td>'+r[2]+'</td></tr>'});
+  $('ptab').innerHTML=tb;
+
+  // values
+  var vals=[[1,'Пешка','1'],[2,'Конь','3'],[7,'Верблюд','3,1'],[3,'Слон','3,3'],[4,'Ладья','5'],[5,'Ферзь','9,5']],vh='';
+  vals.forEach(function(v){vh+='<div><b>'+v[2]+'</b><span>'+v[1]+'</span></div>'});
+  $('vals').innerHTML=vh;
+}
+
+buildControls();buildRules();buildOpenBoard();buildOpenControls();renderOpen();fromHash();newGame();
+})();
+</script>
