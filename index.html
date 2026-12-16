@@ -2797,6 +2797,7 @@ function coachJudge(){
 function judgeMsg(i,lb,a,b){
   var k=lb.k,q=posAt(i);
   if(k==='brilliant'||k==='great'){coachSay('Сильный ход: '+q.san(pos.hist[i],S.lang)+'.');return}
+  if(k==='interesting'){var qa0=posAt(i+1),om=lb.only;coachSay('Интересный ход: '+q.san(pos.hist[i],S.lang)+'. Движок предпочёл бы '+q.san(a.list[0].move,S.lang)+', но теперь у соперника только один хороший ответ'+(om?' ('+qa0.san(om,S.lang)+')':'')+'. Остальные ходы заметно ухудшают его позицию.');return}
   if(k!=='blunder'&&k!=='mistake'&&k!=='miss'&&k!=='inacc')return;
   var best=a.list[0],mv=pos.hist[i];
   var head=(k==='blunder'?'Зевок':k==='mistake'?'Ошибка':k==='miss'?'Упущенная возможность':'Неточность')+': '+q.san(mv,S.lang)+'.';
@@ -4035,12 +4036,13 @@ var LAB={
   excellent:{n:'Отличный ход',s:'✓',c:'#7FB069'},
   good:{n:'Хороший ход',s:'✓',c:'#98A885'},
   book:{n:'Теоретический ход',s:'Т',c:'#A88865'},
+  interesting:{n:'Интересный ход',s:'!?',c:'#9B5FC0'},
   inacc:{n:'Неточность',s:'?!',c:'#D9A400'},
   mistake:{n:'Ошибка',s:'?',c:'#E58F2A'},
   miss:{n:'Упущенная возможность',s:'×',c:'#E8706A'},
   blunder:{n:'Зевок',s:'??',c:'#CA3431'}
 };
-var LORDER=['brilliant','great','best','excellent','good','book','inacc','mistake','miss','blunder'];
+var LORDER=['brilliant','great','best','excellent','good','book','interesting','inacc','mistake','miss','blunder'];
 function labelsActive(){return S.labPref==='on'||(S.labPref==='auto'&&S.mode==='bb')}
 function judgeActive(){return S.mode!=='net'&&(S.evb||labelsActive()||G.need||(S.mode==='bot'&&S.coach==='calm'))}
 function saveJudge(){try{localStorage.setItem('caravan-judge',(S.evb?'1':'0')+'|'+S.labPref)}catch(e){}}
@@ -4057,6 +4059,15 @@ function isSacrifice(i){
   var pv=b.list[0].pv,n=Math.min(4,pv.length);
   for(var k=0;k<n;k++){var m=findCoord(q,pv[k][2]);if(!m)return false;q.play(m)}
   return (matBal(q)*sign-base)<=-250;
+}
+// "interesting" (!?): not the engine's first choice, loses little, but leaves the opponent
+// exactly one reply that holds; every other reply loses a lot. A plain recapture does not count.
+function isInteresting(i,b,after){
+  if(!b.list||b.list.length<2||wp(after)<25||wp(after)>85)return false;
+  var r0=b.list[0],r1=b.list[1],m=pos.hist[i];
+  if(wp(r0.score)-wp(r1.score)<10)return false;
+  if(((r0.move>>8)&255)===((m>>8)&255))return false;
+  return true;
 }
 function classifyMove(i){
   var a=G.res[i],b=G.res[i+1],m=pos.hist[i];
@@ -4076,7 +4087,9 @@ function classifyMove(i){
   else if(loss<=20)k='mistake';
   else k='blunder';
   if((k==='inacc'||k==='mistake')&&prevLoss>=10&&loss>5)k='miss';
-  G.lab[i]={k:k,loss:loss};
+  var only=null;
+  if((k==='excellent'||k==='good'||k==='inacc')&&isInteresting(i,b,after))k='interesting',only=b.list[0].move;
+  G.lab[i]={k:k,loss:loss,only:only};
 }
 function pump(){
   if(!pos||!judgeActive()||G.busy)return;
